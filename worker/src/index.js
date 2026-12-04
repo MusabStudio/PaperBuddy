@@ -164,10 +164,13 @@ function computeBadges(attempts) {
 async function callAI(env, messages, { maxTokens = 3000, temperature = 0.2, effort = "low" } = {}) {
   if (!env.REFLECTION_API_KEY) throw new Error("no_key");
 
+  const base = env.AI_BASE || AI_BASE;
+  const model = env.AI_MODEL || AI_MODEL;
+
   async function once(useEffort, tokens) {
-    const body = { model: AI_MODEL, messages, temperature, top_p: 0.9, max_tokens: tokens };
+    const body = { model, messages, temperature, top_p: 0.9, max_tokens: tokens };
     if (useEffort) body.reasoning_effort = effort;
-    const res = await fetch(`${AI_BASE}/chat/completions`, {
+    const res = await fetch(`${base}/chat/completions`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${env.REFLECTION_API_KEY}`,
@@ -454,7 +457,7 @@ async function handleApi(req, env, url) {
   }
 
   if (path === "/capabilities" && method === "GET") {
-    return json({ ai: !!env.REFLECTION_API_KEY, vision: false, model: AI_MODEL });
+    return json({ ai: !!env.REFLECTION_API_KEY, vision: false, model: env.AI_MODEL || AI_MODEL });
   }
 
   if (path === "/papers" && method === "GET") {
@@ -695,10 +698,13 @@ async function handleApi(req, env, url) {
     } catch (err) {
       const msg = String(err && err.message || err);
       const busy = err && (err.status === 429 || /429|rate/i.test(msg));
+      const noCredit = /402|prepaid|balance|quota|credit/i.test(msg);
       return json({
-        reply: busy
-          ? "The helper is getting a lot of questions right now. Wait a few seconds and send it again."
-          : "The helper could not answer that one. Try rephrasing it, or ask again in a moment.",
+        reply: noCredit
+          ? "The AI is paused right now — the API account is out of credits. Practice checking still works, and the helper will come back once credits are added."
+          : busy
+            ? "The helper is getting a lot of questions right now. Wait a few seconds and send it again."
+            : "The helper could not answer that one. Try rephrasing it, or ask again in a moment.",
         offline: true,
         detail: msg.slice(0, 160),
       });
