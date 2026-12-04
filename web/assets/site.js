@@ -150,6 +150,27 @@
     document.querySelectorAll(".reveal").forEach((n) => io.observe(n));
   }
 
+  function welcomeCard() {
+    if (/admin\.html$/i.test(location.pathname)) return;
+    if (sessionStorage.getItem("pb_welcome") === "1") return;
+    const card = el("aside", "welcome-card");
+    card.innerHTML = `
+      <button class="wc-close" type="button" aria-label="Close">✕</button>
+      <div class="wc-kicker">Welcome</div>
+      <strong>BIEK Karachi papers are live</strong>
+      <p>Model, past and guess papers for both boards — plus AI practice.</p>
+      <a class="btn btn-small btn-gold shine" href="groups.html">Explore groups</a>`;
+    document.body.appendChild(card);
+    const close = () => {
+      sessionStorage.setItem("pb_welcome", "1");
+      card.classList.add("hide");
+      setTimeout(() => card.remove(), 250);
+    };
+    card.querySelector(".wc-close").onclick = close;
+    card.querySelector("a").addEventListener("click", close);
+    setTimeout(() => { if (card.isConnected) card.classList.add("show"); }, 700);
+  }
+
   function scrollUi() {
     if (!document.getElementById("readbar")) {
       const bar = document.createElement("div");
@@ -200,6 +221,7 @@
     paintAuth();
     reveal();
     scrollUi();
+    welcomeCard();
 
     // copying text from papers/gallery needs an account
     document.addEventListener("copy", (e) => {
