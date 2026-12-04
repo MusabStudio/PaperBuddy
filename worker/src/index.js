@@ -166,8 +166,7 @@ async function callAI(env, messages, { maxTokens = 3000, temperature = 0.2, effo
   if (!apiKey) throw new Error("no_key");
 
   const base = env.AI_BASE || AI_BASE;
-  const models = [env.AI_MODEL || AI_MODEL, env.AI_MODEL_FALLBACK].filter(Boolean);
-  let model = models[0];
+  const model = env.AI_MODEL || AI_MODEL;
 
   async function once(useEffort, tokens) {
     const body = { model, messages, temperature, top_p: 0.9, max_tokens: tokens };
@@ -212,12 +211,6 @@ async function callAI(env, messages, { maxTokens = 3000, temperature = 0.2, effo
     } catch (e) {
       lastErr = e;
       const msg = String(e.message || e);
-      const modelIssue = /region|not available|balance|prepaid|freeusage|free usage|invalid model|model_not_found/i.test(msg);
-      if (modelIssue && models.length > 1 && model === models[0]) {
-        model = models[1];
-        i -= 1;                       // retry this attempt with the fallback
-        continue;
-      }
       const retryable = !e.status || e.status === 429 || e.status >= 500 || /timeout|abort/i.test(msg);
       if (!retryable || i === 2) throw e;
       await new Promise((r) => setTimeout(r, 700 * (i + 1)));
