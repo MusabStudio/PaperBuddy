@@ -6,6 +6,8 @@
   const letters = ["A", "B", "C", "D"];
   let checked = 0;
   let isGuest = true;
+  let results = [];
+  let setData = null;
 
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -27,6 +29,7 @@
   }
 
   function render(data) {
+    setData = data;
     const rtl = !!data.rtl;
     $("title").textContent = data.subject || subject;
     $("crumb").textContent = (data.group ? data.group + " · " : "") + "Part " + (data.part || "") + " · Practice set";
@@ -62,6 +65,7 @@
               const r = el("div", "result");
               result(r, { score: ok ? 1 : 0, max: 1, feedback: ok ? "Correct." : "Correct option is " + letters[item.a] + "." });
               box.appendChild(r);
+              results.push({ q: item.q, score: ok ? 1 : 0, max: 1 });
               bump();
             };
             opts.appendChild(b);
@@ -86,6 +90,7 @@
               });
               if (r.wall && window.UI.wallBreak) window.UI.wallBreak();
               result(out, r);
+              results.push({ q: item.q, score: r.score, max: r.max });
               bump();
             } catch (e) {
               out.className = "result show low";
@@ -101,7 +106,70 @@
         host.appendChild(box);
       });
     });
+    const finish = document.createElement("div");
+    finish.style.cssText = "text-align:center;margin:22px 0 10px";
+    finish.innerHTML = '<button class="btn btn-gold shine" type="button">🏁 Finish and see my score</button>';
+    finish.querySelector("button").onclick = showSummary;
+    host.appendChild(finish);
+
     window.Premium && window.Premium.pointerFx();
+  }
+
+  function showSummary() {
+    const score = results.reduce((n, r) => n + r.score, 0);
+    const total = results.reduce((n, r) => n + r.max, 0);
+    const pct = total ? Math.round((score / total) * 100) : 0;
+    const weak = results.filter((r) => r.max && r.score / r.max < 0.5);
+    const subjectName = (setData && setData.subject) || subject;
+
+    const revise = weak.length
+      ? "Revise: " + weak.slice(0, 3).map((r) => r.q.length > 70 ? r.q.slice(0, 67) + "…" : r.q).join(" · ")
+      : "Nothing weak stood out — move to a harder set.";
+
+    const summary = `PaperBuddy — ${subjectName}
+Score: ${score}/${total} (${pct}%)
+${revise}`;
+
+    const old = document.getElementById("score-summary");
+    if (old) old.remove();
+
+    const box = document.createElement("div");
+    box.id = "score-summary";
+    box.className = "panel";
+    box.style.marginBottom = "16px";
+    box.innerHTML = `
+      <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+        <div style="text-align:center;min-width:110px">
+          <div style="font-family:'Baloo 2',sans-serif;font-size:34px;color:var(--navy);line-height:1">${pct}%</div>
+          <div class="section-sub" style="font-size:12px">${score} / ${total} marks</div>
+        </div>
+        <div style="flex:1;min-width:200px">
+          <h3 style="margin:0 0 4px">Your result</h3>
+          <p class="section-sub" style="margin:0 0 8px">${revise}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-small" type="button" id="share-result">🔗 Share result</button>
+            ${isGuest ? '<button class="btn btn-small btn-gold" type="button" id="save-prompt">💾 Save this score</button>' : ""}
+          </div>
+        </div>
+      </div>`;
+
+    const host = document.getElementById("questions");
+    host.insertBefore(box, host.firstChild);
+    box.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    box.querySelector("#share-result").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(summary);
+        window.UI.toast("Result copied");
+      } catch {
+        window.UI.toast("Could not copy");
+      }
+    };
+
+    if (isGuest) {
+      box.querySelector("#save-prompt").onclick = () =>
+        window.UI.gateModal("Save your score", "Create a free account and this result is stored on your profile, with badges.");
+    }
   }
 
   (async () => {
