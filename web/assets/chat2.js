@@ -6,6 +6,7 @@
   let streaming = false;
   let controller = null;
   let pendingImage = null;
+  let previewUrl = null;
   let context = { mode: "study", board: "BIEK", klass: "XI", subject: "Physics", chapter: "" };
 
   /* ---------- helpers ---------- */
@@ -91,8 +92,14 @@
     if (role === "user") bubble.textContent = text;
     else paint(bubble, text);
     msgs.appendChild(row);
+    if (role === "assistant") {
+      const tag = document.createElement("div");
+      tag.className = "msg-tag";
+      tag.textContent = (meta && meta.model) || ($("modelText") ? $("modelText").textContent : "PaperBuddy AI");
+      row.appendChild(tag);
+      actions(row, { content: text, id: meta && meta.id });
+    }
     scroll();
-    if (role === "assistant") actions(row, { content: text, id: meta && meta.id });
     return { row, bubble };
   }
 
@@ -124,9 +131,18 @@
     } catch {}
   }
 
+  function syncModeUi() {
+    const general = document.querySelector("#mode button.on").dataset.mode === "general";
+    ["board", "klass", "subject", "chapter"].forEach((id) => {
+      $(id).style.opacity = general ? ".45" : "1";
+      $(id).disabled = general;
+    });
+  }
+
   document.querySelectorAll("#mode button").forEach((b) => {
     b.onclick = () => {
       document.querySelectorAll("#mode button").forEach((x) => x.classList.toggle("on", x === b));
+      syncModeUi();
       pushContext();
     };
   });
@@ -167,10 +183,11 @@
       document.querySelectorAll("#mode button").forEach((x) => x.classList.toggle("on", x.dataset.mode === context.mode));
       $("board").value = context.board; $("klass").value = context.klass;
       $("subject").value = context.subject; $("chapter").value = context.chapter;
+      syncModeUi();
       msgs.innerHTML = "";
       (data.messages || []).forEach((m) => addMessage(m.role, m.content, { id: m.id }));
       if (!(data.messages || []).length) msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask your first question.</p></div>';
-      loadList();
+      loadList($("search").value.trim());
       scroll();
     } catch (e) { UI.toast(e.message || "Could not open chat"); }
   }
@@ -186,9 +203,19 @@
   }
 
   $("newChat").onclick = async () => {
+    if (streaming && controller) controller.abort();
     chatId = null;
-    msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Pick a board and subject, then ask anything.</p><div class="c2-quick" id="quick"></div></div>';
-    await ensureChat();
+    clearAttachment();
+    $("input").value = "";
+    $("input").style.height = "44px";
+    msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Pick a board and subject, then ask anything.</p>' +
+      '<div class="c2-quick">' +
+      '<button data-action="explain">Explain this concept</button>' +
+      '<button data-action="steps">Solve step by step</button>' +
+      '<button data-action="exam">Exam-style answer</button>' +
+      '<button data-action="practice">Give practice questions</button>' +
+      '<button data-action="test">Test my understanding</button>' +
+      '</div></div>';
     loadList();
   };
 
@@ -213,6 +240,20 @@
       $("modelText").textContent = prettyModel(c.model);
       $("modelVision").textContent = "👁 " + prettyModel(c.visionModel || "mimo-v2.6-flash");
     } catch {}
+  }
+
+
+  function clearAttachment(revoke = true) {
+    pendingImage = null;
+    $("preview").hidden = true;
+    $("pvBar").style.width = "0%";
+    $("pvName").textContent = "file";
+    $("pvSize").textContent = "";
+    const img = $("previewImg");
+    img.removeAttribute("src");
+    img.alt = "attachment";
+    $("file").value = "";
+    if (revoke && previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
   }
 
   function setPreview(src, name, sizeText) {
@@ -311,16 +352,15 @@
         size = (blob.size / 1024).toFixed(0) + " KB";
       }
 
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
       previewUrl = URL.createObjectURL(blob);
       setPreview(previewUrl, label, size);
 
       const data = await uploadBlob(blob, ext, label);
       pendingImage = data.id;
-      $("previewImg").src = data.url;
       UI.toast(isPdf ? "Document attached — pages sent as images" : "Image attached");
     } catch (e) {
-      $("preview").hidden = true;
-      pendingImage = null;
+      clearAttachment();
       UI.toast(e.message || "Could not attach file");
     }
   }
@@ -332,11 +372,7 @@
     handleFile(f);
   });
 
-  $("clearImg").onclick = () => {
-    pendingImage = null;
-    $("preview").hidden = true;
-    $("previewImg").src = "";
-  };
+  $("clearImg").onclick = () => clearAttachment();
 
   /* drag and drop */
   (function () {
@@ -365,16 +401,17 @@
     await ensureChat();
     let userRow = null;
     if (!regenerate) {
+      const attachSrc = image ? previewUrl : null;
       userRow = addMessage("user", content || "📷 Image");
-      if (image) {
+      if (attachSrc) {
         const img = document.createElement("img");
         img.className = "attach";
-        img.src = $("previewImg").src;
+        img.src = attachSrc;
         img.alt = "attached image";
         userRow.bubble.appendChild(img);
       }
-      pendingImage = null;
-      $("preview").hidden = true;
+      // clear the composer but keep the blob URL alive for the bubble above
+      clearAttachment(false);
     }
 
     const t = typingBubble();
@@ -451,7 +488,22 @@
         row.dataset.painted = "1";
       }
     } catch (e) {
-      if (e.name !== "AbortError") {
+      if (e.name === "AbortError") {
+        if (full && row) {
+          paint(bubble, full);
+          const tag = document.createElement("div");
+          tag.className = "msg-tag";
+          tag.textContent = "stopped";
+          row.appendChild(tag);
+          actions(row, { content: full });
+          fetch("/api/chat2/" + chatId + "/save", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ content: full }),
+          }).catch(() => {});
+        }
+      } else {
         t.remove();
         addMessage("assistant", "Connection lost. Try again.");
       }
@@ -507,5 +559,6 @@
     } catch { return; }
     await loadList();
     loadModels();
+    syncModeUi();
   })();
 })();

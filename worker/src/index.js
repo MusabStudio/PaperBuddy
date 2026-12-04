@@ -772,6 +772,24 @@ async function handleApi(req, env, url) {
     return json({ ok: true });
   }
 
+
+  const c2s = path.match(/^\/chat2\/([\w-]+)\/save$/);
+  if (c2s && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in.", 401);
+    const chat = await env.DB.prepare("SELECT id FROM chats WHERE id = ? AND user_id = ?")
+      .bind(c2s[1], user.id).first();
+    if (!chat) return bad("Chat not found", 404);
+    const { content } = await req.json().catch(() => ({}));
+    const text = String(content || "").slice(0, 8000);
+    if (!text.trim()) return bad("Nothing to save.");
+    const id = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
+      .bind(id, chatIdSafe(c2s[1]), "assistant", text, JSON.stringify({ partial: true }), Date.now()).run();
+    await env.DB.prepare("UPDATE chats SET updated_at = ? WHERE id = ?").bind(Date.now(), c2s[1]).run();
+    return json({ ok: true, id });
+  }
+
   const c2f = path.match(/^\/chat2\/message\/([\w-]+)\/feedback$/);
   if (c2f && method === "POST") {
     const user = await currentUser(req, env);
@@ -1173,6 +1191,8 @@ async function handleApi(req, env, url) {
 }
 
 
+
+function chatIdSafe(v) { return v; }
 
 async function recordWeak(env, userId, topic) {
   if (!userId || !topic) return;
