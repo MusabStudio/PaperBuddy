@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="assets/premium.css">
   <link rel="stylesheet" href="assets/glass.css">
   <style>
-    .c2 { display: grid; grid-template-columns: 260px 1fr; gap: 16px; max-width: 1180px; margin: 0 auto; padding: 16px; min-height: calc(100vh - 64px); }
+    .c2 { display: grid; grid-template-columns: 320px 1fr; gap: 16px; max-width: 1180px; margin: 0 auto; padding: 16px; min-height: calc(100vh - 64px); }
     .c2-side { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 96px); position: sticky; top: 76px; }
     .c2-side h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
     .c2-new { width: 100%; }
@@ -25,10 +25,13 @@
     .c2-item.on { background: #eaf1ff; color: #1d4f8c; font-weight: 600; }
     .c2-item-row { display: flex; align-items: center; gap: 2px; border-radius: 10px; padding-right: 2px; }
     .c2-item-row:hover { background: #f2f6fd; }
-    .c2-item-row .c2-item { flex: 1; min-width: 0; background: transparent; }
+    .c2-item-row .c2-item {
+      flex: 1 1 auto; min-width: 0; background: transparent;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding-right: 6px;
+    }
     .c2-item-row .c2-item:hover { background: transparent; }
-    .c2-tools { display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
-    .c2-item-row:hover .c2-tools, .c2-item-row:focus-within .c2-tools { opacity: 1; }
+    .c2-tools { display: flex; gap: 2px; flex: 0 0 auto; opacity: 1; }
     .c2-tools button {
       width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 7px;
       background: #fff; color: #5b6776; cursor: pointer; font-size: 13px; line-height: 1;
@@ -111,7 +114,7 @@
     @media (max-width: 860px) {
       .c2 { display: block; padding: 0; height: calc(100dvh - 56px); }
       .c2-side {
-        position: fixed; top: 56px; bottom: 0; left: 0; width: 84%; max-width: 320px;
+        position: fixed; top: 56px; bottom: 0; left: 0; width: 88%; max-width: 340px;
         z-index: 31; height: auto; border-radius: 0 18px 18px 0; border-left: 0;
         transform: translateX(-104%); transition: transform .25s ease; box-shadow: 0 20px 60px rgba(0,0,0,.3);
       }
