@@ -196,36 +196,140 @@
   $("search").addEventListener("input", (e) => loadList(e.target.value.trim()));
 
 
-  /* ---------- image attach ---------- */
-  $("attach").onclick = () => $("file").click();
+  /* ---------- attachments ---------- */
+  let uploading = false;
 
-  $("file").addEventListener("change", async (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    e.target.value = "";
-    if (!/^image\/(png|jpe?g|webp)$/.test(f.type)) return UI.toast("Only JPG, PNG or WebP");
-    if (f.size > 4 * 1024 * 1024) return UI.toast("Image must be under 4 MB");
+  const prettyModel = (id) => {
+    if (!id) return "AI";
+    if (/deepseek/i.test(id)) return "DeepSeek V4.1";
+    if (/mimo/i.test(id)) return "MiMo V2.6 Flash";
+    if (/gpt-6-luna/i.test(id)) return "GPT-6 Luna";
+    return id;
+  };
 
-    $("attach").textContent = "…";
+  async function loadModels() {
     try {
-      const ext = f.type === "image/png" ? "png" : f.type === "image/webp" ? "webp" : "jpg";
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        headers: { "x-ext": ext, "content-type": "application/octet-stream" },
-        credentials: "same-origin",
-        body: f,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Upload failed");
+      const c = await UI.api("/capabilities");
+      $("modelText").textContent = prettyModel(c.model);
+      $("modelVision").textContent = "👁 " + prettyModel(c.visionModel || "mimo-v2.6-flash");
+    } catch {}
+  }
+
+  function setPreview(src, name, sizeText) {
+    $("previewImg").src = src;
+    $("pvName").textContent = name;
+    $("pvSize").textContent = sizeText;
+    $("pvBar").style.width = "0%";
+    $("preview").hidden = false;
+  }
+
+  function uploadBlob(blob, ext, name) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/upload");
+      xhr.setRequestHeader("x-ext", ext);
+      xhr.setRequestHeader("content-type", "application/octet-stream");
+      uploading = true;
+      $("attach").disabled = true;
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) $("pvBar").style.width = Math.round((e.loaded / e.total) * 100) + "%";
+      };
+      xhr.onload = () => {
+        uploading = false;
+        $("attach").disabled = false;
+        try {
+          const data = JSON.parse(xhr.responseText || "{}");
+          if (xhr.status !== 200 || !data.id) return reject(new Error(data.error || "Upload failed"));
+          $("pvBar").style.width = "100%";
+          resolve(data);
+        } catch (err) { reject(err); }
+      };
+      xhr.onerror = () => { uploading = false; $("attach").disabled = false; reject(new Error("Network error")); };
+      xhr.send(blob);
+    });
+  }
+
+  async function pdfToImage(file) {
+    if (!window.pdfjsLib) throw new Error("PDF reader not loaded");
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+    const buf = await file.arrayBuffer();
+    const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+    const pages = Math.min(pdf.numPages, 3);
+    const imgs = [];
+    let maxW = 0, totalH = 0;
+
+    for (let n = 1; n <= pages; n++) {
+      const page = await pdf.getPage(n);
+      const viewport = page.getViewport({ scale: 1.6 });
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+      imgs.push(canvas);
+      maxW = Math.max(maxW, canvas.width);
+      totalH += canvas.height;
+    }
+
+    const scaleDown = Math.min(1, 3800 / totalH);
+    const out = document.createElement("canvas");
+    out.width = Math.round(maxW * scaleDown);
+    out.height = Math.round(totalH * scaleDown);
+    const ctx = out.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, out.width, out.height);
+    let y = 0;
+    imgs.forEach((c) => {
+      const h = c.height * scaleDown;
+      ctx.drawImage(c, 0, y, c.width * scaleDown, h);
+      y += h;
+    });
+
+    const blob = await new Promise((res) => out.toBlob(res, "image/jpeg", 0.85));
+    return { blob, pages: pdf.numPages, used: pages };
+  }
+
+  async function handleFile(f) {
+    if (!f) return;
+    if (uploading) return UI.toast("Still uploading…");
+    const isImage = /^image\/(png|jpe?g|webp)$/.test(f.type);
+    const isPdf = f.type === "application/pdf";
+
+    if (!isImage && !isPdf) return UI.toast("Only JPG, PNG, WebP or PDF");
+    if (isImage && f.size > 4 * 1024 * 1024) return UI.toast("Image must be under 4 MB");
+    if (isPdf && f.size > 10 * 1024 * 1024) return UI.toast("PDF must be under 10 MB");
+
+    try {
+      let blob = f, ext = "jpg", label = f.name, size = (f.size / 1024).toFixed(0) + " KB";
+      let previewUrl = "";
+
+      if (isPdf) {
+        UI.toast("Reading PDF…");
+        const r = await pdfToImage(f);
+        blob = r.blob;
+        ext = "jpg";
+        label = f.name + " · " + r.used + " page" + (r.used > 1 ? "s" : "");
+        size = (blob.size / 1024).toFixed(0) + " KB";
+      }
+
+      previewUrl = URL.createObjectURL(blob);
+      setPreview(previewUrl, label, size);
+
+      const data = await uploadBlob(blob, ext, label);
       pendingImage = data.id;
       $("previewImg").src = data.url;
-      $("preview").hidden = false;
-      UI.toast("Image attached");
-    } catch (err) {
-      UI.toast(err.message || "Upload failed");
-    } finally {
-      $("attach").textContent = "📎";
+      UI.toast(isPdf ? "Document attached — pages sent as images" : "Image attached");
+    } catch (e) {
+      $("preview").hidden = true;
+      pendingImage = null;
+      UI.toast(e.message || "Could not attach file");
     }
+  }
+
+  $("attach").onclick = () => $("file").click();
+  $("file").addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    handleFile(f);
   });
 
   $("clearImg").onclick = () => {
@@ -234,11 +338,28 @@
     $("previewImg").src = "";
   };
 
+  /* drag and drop */
+  (function () {
+    const zone = $("dropZone");
+    let depth = 0;
+    window.addEventListener("dragenter", (e) => { e.preventDefault(); depth++; zone.classList.add("on"); });
+    window.addEventListener("dragover", (e) => e.preventDefault());
+    window.addEventListener("dragleave", () => { depth = Math.max(0, depth - 1); if (!depth) zone.classList.remove("on"); });
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      depth = 0;
+      zone.classList.remove("on");
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      handleFile(f);
+    });
+  })();
+
   /* ---------- send ---------- */
   async function send(text, action, regenerate) {
     if (streaming) return;
     const content = (text || "").trim();
     const image = pendingImage;
+    if (uploading) return UI.toast("Wait for the upload to finish");
     if (!content && !image && !regenerate) return;
 
     await ensureChat();
@@ -385,5 +506,6 @@
       }
     } catch { return; }
     await loadList();
+    loadModels();
   })();
 })();

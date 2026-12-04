@@ -865,7 +865,7 @@ async function handleApi(req, env, url) {
   }
 
   if (path === "/capabilities" && method === "GET") {
-    return json({ ai: !!(env.AI_KEY || env.REFLECTION_API_KEY), vision: false, model: env.AI_MODEL || AI_MODEL });
+    return json({ ai: !!(env.AI_KEY || env.REFLECTION_API_KEY), vision: true, model: env.AI_MODEL || AI_MODEL, visionModel: env.VISION_MODEL || "mimo-v2.6-flash" });
   }
 
   if (path === "/papers" && method === "GET") {

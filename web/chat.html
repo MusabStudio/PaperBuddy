@@ -57,9 +57,24 @@
     .send-btn.stop { background: #fdecec; color: #a11; }
     .attach-btn { border: 1px solid var(--line); background: #fff; border-radius: 12px; width: 44px; height: 44px; cursor: pointer; font-size: 18px; }
     .attach-btn:hover { border-color: var(--gold); }
-    .preview { position: relative; width: 54px; height: 54px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
-    .preview img { width: 100%; height: 100%; object-fit: cover; }
-    .preview button { position: absolute; top: 1px; right: 1px; width: 18px; height: 18px; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 10px; cursor: pointer; line-height: 1; }
+    .model-chips { display: inline-flex; gap: 6px; margin-left: auto; }
+    .model-chip { font-size: 10.5px; font-weight: 700; letter-spacing: .3px; padding: 4px 8px; border-radius: 999px; background: #eef3ff; color: #1d4f8c; border: 1px solid #dbe6fb; }
+    .model-chip.vision { background: #eafaf3; color: #0d6b47; border-color: #c9efdd; }
+    .preview-card { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcff; max-width: 260px; }
+    .preview-card img { width: 42px; height: 42px; object-fit: cover; border-radius: 8px; }
+    .pv-meta { min-width: 0; flex: 1; }
+    .pv-meta strong { display: block; font-size: 11.5px; color: #33435c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pv-meta span { font-size: 10.5px; color: #7b8aa3; }
+    .pv-bar { height: 4px; border-radius: 999px; background: #e7ecf6; margin-top: 4px; overflow: hidden; }
+    .pv-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#ffb703,#fb8500); transition: width .2s; }
+    .preview-card > button { border: 0; background: #eef2f9; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; font-size: 10px; color: #5b6776; }
+    .drop-zone { position: fixed; inset: 0; background: rgba(11,37,69,.55); backdrop-filter: blur(3px); z-index: 60; display: grid; place-items: center; color: #fff; font-size: 18px; pointer-events: none; opacity: 0; transition: opacity .15s; }
+    .drop-zone.on { opacity: 1; }
+    .attachment-note { font-size: 11px; color: #7b8aa3; padding: 0 12px 6px; }
+    [data-theme="dark"] .model-chip { background: #17263d; border-color: #27395a; color: #9dc0f0; }
+    [data-theme="dark"] .model-chip.vision { background: #10322b; border-color: #1c4d3c; color: #7ee2c4; }
+    [data-theme="dark"] .preview-card { background: #17263d; border-color: #27395a; }
+    [data-theme="dark"] .pv-meta strong { color: #dbe7f8; }
     .bubble img.attach { max-width: 220px; border-radius: 10px; display: block; margin-top: 6px; }
     [data-theme="dark"] .attach-btn { background: #17263d; border-color: #27395a; color: #e6eefc; }
     .typing { display: inline-flex; gap: 5px; }
@@ -95,6 +110,7 @@
     </nav>
   </header>
 
+  <div class="drop-zone" id="dropZone">Drop an image or PDF to attach</div>
   <div class="c2">
     <aside class="c2-side" id="side">
       <button class="btn btn-gold c2-new" id="newChat" type="button">+ New chat</button>
@@ -118,6 +134,10 @@
         </select>
         <input id="chapter" placeholder="Chapter (optional)" style="width:150px">
         <button class="btn btn-small" id="toggleSide" type="button">☰</button>
+        <span class="model-chips" id="modelChips">
+          <span class="model-chip" id="modelText" title="Text model">…</span>
+          <span class="model-chip vision" id="modelVision" title="Image model">…</span>
+        </span>
       </div>
 
       <div class="c2-msgs" id="msgs">
@@ -136,10 +156,15 @@
 
       <form class="c2-composer" id="form">
         <button class="attach-btn" id="attach" type="button" title="Attach an image">📎</button>
-        <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
-        <div class="preview" id="preview" hidden>
+        <input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden>
+        <div class="preview-card" id="preview" hidden>
           <img id="previewImg" alt="attachment">
-          <button type="button" id="clearImg" aria-label="Remove image">✕</button>
+          <div class="pv-meta">
+            <strong id="pvName">file</strong>
+            <span id="pvSize"></span>
+            <div class="pv-bar"><i id="pvBar"></i></div>
+          </div>
+          <button type="button" id="clearImg" aria-label="Remove attachment">✕</button>
         </div>
         <textarea id="input" placeholder="Ask anything…  (Enter to send, Shift+Enter for a new line)" rows="1"></textarea>
         <button class="send-btn" id="send" type="submit">Send</button>
@@ -160,6 +185,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/mhchem.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
   <script src="assets/chat2.js"></script>
 </body>
 </html>
