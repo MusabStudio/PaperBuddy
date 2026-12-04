@@ -5,13 +5,14 @@
   const subject = q.get("subject") || "Practice";
   const letters = ["A", "B", "C", "D"];
   let checked = 0;
+  let isGuest = true;
 
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
   function bump() {
     checked++;
-    $("chip").textContent = checked + " checked";
+    $("chip").textContent = (isGuest ? "Guest mode · " : "") + checked + " checked";
   }
 
   function result(node, r) {
@@ -89,6 +90,9 @@
             } catch (e) {
               out.className = "result show low";
               out.textContent = e.message || "Could not check this answer.";
+              if (e.status === 429) {
+                window.UI.gateModal("Sign in to keep going", "You have used today's free checks. An account is free and unlimited.");
+              }
             }
           };
           box.querySelector(".chk").onclick = run;
@@ -103,11 +107,15 @@
   (async () => {
     try {
       const me = await api("/me");
-      if (!me.user) {
-        window.UI.lockPanel($("questions"), "Sign in to practise", "This set is free with an account. It takes 20 seconds.");
+      isGuest = !me.user;
+      const chip = $("chip");
+      if (isGuest && chip) chip.textContent = "Guest mode · 0 checked";
+    } catch (e) {
+      if (e.status === 429) {
+        window.UI.lockPanel($("questions"), "Daily guest limit reached", "Create a free account to keep practising and save your score.");
         return;
       }
-    } catch { return; }
+    }
 
     if (!file) {
       window.UI.lockPanel($("questions"), "No set selected", "Open a practice set from the library.");

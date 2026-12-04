@@ -573,12 +573,34 @@ async function handleApi(req, env, url) {
 
   if (path === "/grade-generic" && method === "POST") {
     const user = await currentUser(req, env);
-    if (!user) return bad("Sign in to have answers checked.", 401);
+
+    // guests may check a limited number of answers per day
+    let guestCookie = null;
+    if (!user) {
+      const raw = (req.headers.get("cookie") || "").match(/(?:^|;\s*)pb_guest=([^;]+)/);
+      const today = new Date().toISOString().slice(0, 10);
+      let day = today, used = 0;
+      if (raw) {
+        const [d, c] = decodeURIComponent(raw[1]).split(":");
+        if (d === today) { day = d; used = Number(c) || 0; }
+      }
+      if (used >= 10) {
+        return json({
+          error: "guest_limit",
+          message: "You have used today's free checks. Create a free account to keep practising.",
+        }, 429);
+      }
+      guestCookie = `pb_guest=${day}:${used + 1}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400`;
+    }
+
+    const respond = (payload, status = 200) =>
+      json(payload, status, guestCookie ? { "set-cookie": guestCookie } : {});
+
     const { subject, question, ref, marks, answer } = await req.json().catch(() => ({}));
     const max = Math.max(1, Math.min(20, Number(marks) || 4));
     if (!question || !answer) return bad("Missing question or answer.");
     if (/\bmusab\b|\bmuzab\b/i.test(answer)) {
-      return json({ score: 0, max, feedback: WALL, missing: [], wall: true });
+      return respond({ score: 0, max, feedback: WALL, missing: [], wall: true });
     }
     if (looksLikeInjection(answer)) {
       return json({
@@ -595,7 +617,7 @@ async function handleApi(req, env, url) {
       ], { maxTokens: 2500, temperature: 0.1 });
       const parsed = extractJSON(out);
       if (!parsed || typeof parsed.score !== "number") throw new Error("bad_json");
-      return json({
+      return respond({
         score: Math.max(0, Math.min(max, Math.round(parsed.score))),
         max,
         feedback: String(parsed.feedback || "").slice(0, 600),
@@ -604,7 +626,7 @@ async function handleApi(req, env, url) {
       });
     } catch {
       const local = localGrade({ ref }, answer, max);
-      return json({ ...local, max, note: "AI unavailable, used built-in checker." });
+      return respond({ ...local, max, note: "AI unavailable, used built-in checker." });
     }
   }
 
