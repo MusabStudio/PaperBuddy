@@ -199,25 +199,6 @@ footer p { margin: 4px 0; }
 #viewer-frame { flex: 1; border: 0; width: 100%; background: #525659; }
 
 /* ---------- creator float ---------- */
-.creator-float {
-  position: fixed; right: 18px; bottom: 22px; z-index: 40;
-  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
-  animation: floaty 4s ease-in-out infinite;
-}
-.creator-title {
-  background: #fff; color: var(--navy); font-size: 13px; padding: 7px 14px; border-radius: 999px;
-  box-shadow: 0 8px 22px rgba(11,37,69,.22); border: 2px solid var(--gold);
-}
-.creator-title strong { color: var(--gold-2); }
-.insta-btn {
-  display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
-  padding: 11px 18px; border-radius: 14px; color: #fff; font-weight: 700; font-size: 14px;
-  background: linear-gradient(45deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5);
-  background-size: 220% 220%; animation: gradientMove 6s ease infinite;
-  box-shadow: 0 10px 26px rgba(214,41,118,.35); transition: transform .2s;
-}
-.insta-btn:hover { transform: translateY(-3px) scale(1.04); }
-.creator-handle { font-size: 12px; color: var(--navy); background: rgba(255,255,255,.9); padding: 2px 10px; border-radius: 8px; }
 
 /* ---------- confetti ---------- */
 .confetti {
@@ -241,8 +222,6 @@ footer p { margin: 4px 0; }
 @keyframes gradientMove { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
 
 @media (max-width: 640px) {
-  .creator-float { right: 10px; bottom: 12px; }
-  .insta-btn { padding: 9px 13px; font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

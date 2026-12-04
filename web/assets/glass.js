@@ -86,12 +86,6 @@
   // expose to the rest of the site
   document.addEventListener("DOMContentLoaded", () => {
     if (window.UI) window.UI.wallBreak = shatter;
-    // clicking the creator badge is also a way in
-    document.querySelectorAll(".creator-title").forEach((n) => {
-      n.style.cursor = "pointer";
-      n.title = "don't";
-      n.addEventListener("click", shatter);
-    });
   });
 
   window.WallBreak = shatter;

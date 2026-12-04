@@ -27,20 +27,6 @@
     return data;
   }
 
-  /* creator float */
-  function creatorFloat() {
-    if (document.querySelector(".creator-float")) return;
-    const a = el("aside", "creator-float");
-    a.innerHTML = `
-      <div class="creator-title">Created by <strong>Musab</strong></div>
-      <a class="insta-btn" href="https://www.instagram.com/musabhussainoffical/" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7.5 2h9A5.5 5.5 0 0 1 22 7.5v9a5.5 5.5 0 0 1-5.5 5.5h-9A5.5 5.5 0 0 1 2 16.5v-9A5.5 5.5 0 0 1 7.5 2Zm0 2A3.5 3.5 0 0 0 4 7.5v9A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5v-9A3.5 3.5 0 0 0 16.5 4h-9Zm4.5 3.2a4.8 4.8 0 1 1 0 9.6 4.8 4.8 0 0 1 0-9.6Zm0 2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Zm5-3.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/></svg>
-        Follow on Instagram
-      </a>
-      <div class="creator-handle">@musabhussainoffical</div>`;
-    document.body.appendChild(a);
-  }
-
   /* PDF viewer */
   let viewer;
   function ensureViewer() {
@@ -198,9 +184,9 @@
         const goingDown = y > lastY + 4;
         const goingUp = y < lastY - 4;
         if (goingDown && y > 180) {
-          document.querySelectorAll(".creator-float, .ai-fab").forEach((n) => n.classList.add("float-hidden"));
+          document.querySelectorAll(".ai-fab").forEach((n) => n.classList.add("float-hidden"));
         } else if (goingUp || y < 120) {
-          document.querySelectorAll(".creator-float, .ai-fab").forEach((n) => n.classList.remove("float-hidden"));
+          document.querySelectorAll(".ai-fab").forEach((n) => n.classList.remove("float-hidden"));
         }
         lastY = y;
         ticking = false;
@@ -211,7 +197,6 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    creatorFloat();
     paintAuth();
     reveal();
     scrollUi();

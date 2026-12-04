@@ -436,10 +436,6 @@ body { animation: pageIn .32s ease-out; }
   .history { display: block; overflow-x: auto; white-space: nowrap; }
 
   /* floating bits: smaller, out of the way */
-  .creator-float { right: 8px; bottom: 10px; transform: scale(.9); transform-origin: bottom right; }
-  .creator-title { font-size: 11px; padding: 5px 10px; }
-  .insta-btn { font-size: 12px; padding: 8px 12px; }
-  .creator-handle { font-size: 10px; }
   #toTop { display: none; }
   .ai-fab { left: 10px; bottom: 12px; }
   .ai-panel { left: 8px; right: 8px; width: auto; bottom: 74px; height: 68vh; border-radius: 16px; }
@@ -453,8 +449,8 @@ body { animation: pageIn .32s ease-out; }
 
 
 /* ---------- floating buttons must never block content ---------- */
-.creator-float, .ai-fab { transition: opacity .25s ease, transform .25s ease; }
-.creator-float.float-hidden, .ai-fab.float-hidden {
+.ai-fab { transition: opacity .25s ease, transform .25s ease; }
+.ai-fab.float-hidden {
   opacity: 0; pointer-events: none; transform: translateY(18px);
 }
 
@@ -462,17 +458,7 @@ body { animation: pageIn .32s ease-out; }
   /* room so the footer is never covered */
   body { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 
-  .creator-float {
-    animation: none; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    flex-direction: row; align-items: center; gap: 6px; transform: none;
-  }
   /* icon only: no label, no handle */
-  .creator-title, .creator-handle { display: none; }
-  .insta-btn {
-    width: 42px; height: 42px; padding: 0; border-radius: 50%;
-    justify-content: center; font-size: 0; box-shadow: 0 8px 20px rgba(214,41,118,.32);
-  }
-  .insta-btn svg { width: 20px; height: 20px; }
 
   .ai-fab {
     animation: none; width: 46px; height: 46px; font-size: 20px;
@@ -481,7 +467,7 @@ body { animation: pageIn .32s ease-out; }
   .ai-fab .ping { display: none; }
 
   /* when the page is scrolling down, both slide away */
-  .creator-float.float-hidden, .ai-fab.float-hidden { transform: translateY(26px); }
+  .ai-fab.float-hidden { transform: translateY(26px); }
 
   /* viewer sits above them */
   .modal { z-index: 90; }
@@ -489,7 +475,7 @@ body { animation: pageIn .32s ease-out; }
 
 /* desktop: still hide on scroll-down, but keep the full pill */
 @media (min-width: 721px) {
-  .creator-float.float-hidden, .ai-fab.float-hidden { transform: translateY(26px); }
+  .ai-fab.float-hidden { transform: translateY(26px); }
 }
 
 
@@ -621,3 +607,8 @@ body { animation: pageIn .32s ease-out; }
 /* extra badge types */
 .badge.past { background:#e8efff; color:#274b8f; }
 .badge.practice { background:#e7f8ee; color:#0d6b3f; }
+
+/* single footer social link */
+footer .social { margin-top: 6px; }
+footer .social a { color: var(--navy-2); text-decoration: none; border-bottom: 1px solid rgba(29,79,140,.3); font-size: 13px; }
+footer .social a:hover { border-color: var(--gold-2); color: var(--navy); }
