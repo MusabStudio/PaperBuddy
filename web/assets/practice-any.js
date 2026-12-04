@@ -38,6 +38,27 @@
     return [...new Set([...base, ...COMPULSORY])];
   }
 
+  async function weakPanel() {
+    try {
+      const me = await api("/me");
+      const weak = (me.weak || []).map((w) => w.topic).filter(Boolean);
+      const streak = me.streak || 0;
+      if (!weak.length && !streak) return;
+      const box = document.createElement("div");
+      box.className = "panel";
+      box.style.marginBottom = "16px";
+      box.innerHTML =
+        (streak ? `<div class="section-sub" style="margin:0 0 8px">🔥 ${streak}-day streak</div>` : "") +
+        (weak.length
+          ? `<div class="section-sub" style="margin:0 0 8px">Focus on these next:</div>
+             <div style="display:flex;gap:6px;flex-wrap:wrap">${weak
+               .map((t) => `<span class="mini-chip">${t.length > 60 ? t.slice(0, 57) + "…" : t}</span>`)
+               .join("")}</div>`
+          : "");
+      $("picker").prepend(box);
+    } catch {}
+  }
+
   function showPicker() {
     $("title").textContent = pretty(group);
     $("crumb").textContent = PART[part] || "Practice";
@@ -75,6 +96,33 @@
     node.innerHTML = html;
   }
 
+  async function explainWhy(box, resNode, item, oi) {
+    const why = el("button", "btn btn-small", "🤔 Why?");
+    why.type = "button";
+    why.onclick = async () => {
+      why.disabled = true;
+      resNode.className = "result show mid";
+      resNode.textContent = "Thinking…";
+      try {
+        const r = await api("/explain", {
+          method: "POST",
+          body: JSON.stringify({
+            subject,
+            question: item.q,
+            chosen: item.o[oi],
+            correct: item.o[item.a],
+          }),
+        });
+        resNode.className = "result show mid";
+        resNode.textContent = r.explanation || "No explanation available.";
+      } catch (e) {
+        resNode.className = "result show low";
+        resNode.textContent = e.message || "Could not explain right now.";
+      }
+    };
+    box.querySelector(".actions")?.appendChild(why) || resNode.after(why);
+  }
+
   function renderSet() {
     const host = $("questions");
     host.innerHTML = "";
@@ -103,6 +151,7 @@
             score: correct ? 1 : 0, max: 1,
             feedback: correct ? "Correct." : "Correct option is " + (letters[item.a] || "?") + "."
           });
+          if (!correct) explainWhy(box, res, item, oi);
           updateChip();
         };
         opts.appendChild(b);
@@ -174,7 +223,7 @@
       }
     } catch { return; }
 
-    if (!subject) { showPicker(); return; }
+    if (!subject) { showPicker(); weakPanel(); return; }
     $("crumb").textContent = (PART[part] || "Practice") + " · " + pretty(group);
     $("sub").textContent = "10 MCQs and 4 written questions, written for you.";
     generate();

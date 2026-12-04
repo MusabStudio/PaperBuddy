@@ -42,6 +42,16 @@
     $("p-attempts").textContent = data.totals.attempts;
     $("p-papers").textContent = data.totals.papers;
     $("p-best").textContent = Math.round((data.totals.best || 0) * 100) + "%";
+    let streakEl = document.getElementById("p-streak-row");
+    if (!streakEl) {
+      streakEl = document.createElement("div");
+      streakEl.id = "p-streak-row";
+      streakEl.className = "stat";
+      streakEl.style.cssText = "display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #e7ecf6";
+      streakEl.innerHTML = "<span>Day streak</span><strong id='p-streak'>0</strong>";
+      document.getElementById("p-best").closest(".stat").after(streakEl);
+    }
+    document.getElementById("p-streak").textContent = (data.streak || 0) + " day" + ((data.streak || 0) === 1 ? "" : "s");
     renderBadges(data.badges);
 
     const tb = $("history");

@@ -28,6 +28,33 @@
     node.innerHTML = html;
   }
 
+  async function explainMistake(box, resNode, item, oi) {
+    const why = el("button", "btn btn-small", "🤔 Why?");
+    why.type = "button";
+    why.onclick = async () => {
+      why.disabled = true;
+      resNode.className = "result show mid";
+      resNode.textContent = "Thinking…";
+      try {
+        const r = await api("/explain", {
+          method: "POST",
+          body: JSON.stringify({
+            subject: (setData && setData.subject) || subject,
+            question: item.q,
+            chosen: item.o[oi],
+            correct: item.o[item.a],
+          }),
+        });
+        resNode.className = "result show mid";
+        resNode.textContent = r.explanation || "No explanation available.";
+      } catch (e) {
+        resNode.className = "result show low";
+        resNode.textContent = e.message || "Could not explain right now.";
+      }
+    };
+    resNode.after(why);
+  }
+
   function render(data) {
     setData = data;
     const rtl = !!data.rtl;
@@ -65,6 +92,7 @@
               const r = el("div", "result");
               result(r, { score: ok ? 1 : 0, max: 1, feedback: ok ? "Correct." : "Correct option is " + letters[item.a] + "." });
               box.appendChild(r);
+              if (!ok) explainMistake(box, r, item, oi);
               results.push({ q: item.q, score: ok ? 1 : 0, max: 1 });
               bump();
             };

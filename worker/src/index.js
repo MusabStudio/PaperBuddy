@@ -622,9 +622,20 @@ async function handleApi(req, env, url) {
       "SELECT paper, score, total, answered, qcount, created_at FROM attempts WHERE user_id = ? ORDER BY created_at DESC LIMIT 100"
     ).bind(user.id).all();
     const attempts = rows.results || [];
+    const dayRows = await env.DB.prepare(
+      "SELECT DISTINCT date(created_at/1000, 'unixepoch') AS d FROM attempts WHERE user_id = ? ORDER BY d DESC"
+    ).bind(user.id).all();
+    const streak = dayStreak((dayRows.results || []).map((r) => r.d));
+
+    const weakRows = await env.DB.prepare(
+      "SELECT topic, hits FROM weak_topics WHERE user_id = ? ORDER BY hits DESC, last_at DESC LIMIT 4"
+    ).bind(user.id).all();
+
     return json({
       user: { name: user.name, email: user.email },
       attempts,
+      streak,
+      weak: weakRows.results || [],
       badges: computeBadges(attempts),
       totals: {
         attempts: attempts.length,
@@ -643,6 +654,17 @@ async function handleApi(req, env, url) {
     if (!(env.AI_KEY || env.REFLECTION_API_KEY)) return bad("Practice generation needs the AI key.", 503);
 
     const partLabel = part === "1" ? "Part I (Class XI)" : part === "A" ? "HSSC Advanced" : "Part II (Class XII)";
+
+    // one generation per subject per day, reused for everyone
+    const cacheKey = [part, group, subject, new Date().toISOString().slice(0, 10)].join("|");
+    const hit = await env.DB.prepare("SELECT payload FROM generated_sets WHERE cache_key = ?")
+      .bind(cacheKey).first();
+    if (hit) {
+      try {
+        const cached = JSON.parse(hit.payload);
+        return json({ ...cached, subject, part, group, cached: true });
+      } catch {}
+    }
     const system = generateSystem(partLabel, group, subject);
 
     try {
@@ -655,6 +677,10 @@ async function handleApi(req, env, url) {
       const mcq = parsed.mcq.slice(0, 12).filter((x) => x && x.q && Array.isArray(x.o) && x.o.length >= 2);
       const short = parsed.short.slice(0, 6).filter((x) => x && x.q);
       if (mcq.length < 5 || short.length < 2) throw new Error("short_set");
+      const payload = JSON.stringify({ mcq, short });
+      await env.DB.prepare(
+        "INSERT OR REPLACE INTO generated_sets (cache_key, payload, created_at) VALUES (?,?,?)"
+      ).bind(cacheKey, payload, Date.now()).run();
       return json({ subject, part, group, mcq, short });
     } catch (err) {
       return json({ error: "generate_failed", detail: String(err.message || err).slice(0, 160) }, 502);
@@ -707,8 +733,10 @@ async function handleApi(req, env, url) {
       ], { maxTokens: 2500, temperature: 0.1 });
       const parsed = extractJSON(out);
       if (!parsed || typeof parsed.score !== "number") throw new Error("bad_json");
+      const finalScore = Math.max(0, Math.min(max, Math.round(parsed.score)));
+      if (user && finalScore < max * 0.5) await recordWeak(env, user.id, question);
       return respond({
-        score: Math.max(0, Math.min(max, Math.round(parsed.score))),
+        score: finalScore,
         max,
         feedback: String(parsed.feedback || "").slice(0, 600),
         missing: Array.isArray(parsed.missing) ? parsed.missing.slice(0, 4).map(String) : [],
@@ -717,6 +745,21 @@ async function handleApi(req, env, url) {
     } catch {
       const local = localGrade({ ref }, answer, max);
       return respond({ ...local, max, note: "AI unavailable, used built-in checker." });
+    }
+  }
+
+  if (path === "/explain" && method === "POST") {
+    if (!(await currentUser(req, env))) return bad("Sign in to use this.", 401);
+    const { subject, question, chosen, correct } = await req.json().catch(() => ({}));
+    if (!question) return bad("Question required.");
+    try {
+      const out = await callAI(env, [
+        { role: "system", content: "You are a patient tutor for Pakistani HSSC students. In 2 short sentences, explain why the wrong option is wrong and what the right idea is. Plain text, no markdown, max 60 words." },
+        { role: "user", content: `Subject: ${subject || "General"}\nQuestion: ${question}\nStudent chose: ${chosen}\nCorrect: ${correct}` },
+      ], { maxTokens: 700, temperature: 0.3 });
+      return json({ explanation: out.trim().slice(0, 400) });
+    } catch {
+      return json({ explanation: null, error: "ai_unavailable" }, 502);
     }
   }
 
@@ -744,6 +787,7 @@ async function handleApi(req, env, url) {
     await env.DB.prepare(
       "INSERT INTO attempts (id, user_id, paper, score, total, answered, qcount, created_at) VALUES (?,?,?,?,?,?,?,?)"
     ).bind(crypto.randomUUID(), user.id, paperId, sc, tt, ans, qc, Date.now()).run();
+    await env.DB.prepare("UPDATE users SET last_active = ? WHERE id = ?").bind(Date.now(), user.id).run();
     const rows = await env.DB.prepare(
       "SELECT paper, score, total, answered, qcount, created_at FROM attempts WHERE user_id = ? ORDER BY created_at DESC LIMIT 100"
     ).bind(user.id).all();
@@ -807,6 +851,33 @@ async function handleApi(req, env, url) {
   return bad("Not found", 404);
 }
 
+
+
+async function recordWeak(env, userId, topic) {
+  if (!userId || !topic) return;
+  const t = String(topic).replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!t) return;
+  await env.DB.prepare(
+    `INSERT INTO weak_topics (user_id, topic, hits, last_at) VALUES (?,?,1,?)
+     ON CONFLICT(user_id, topic) DO UPDATE SET hits = hits + 1, last_at = excluded.last_at`
+  ).bind(userId, t, Date.now()).run();
+}
+
+function dayStreak(dates) {
+  if (!dates.length) return 0;
+  const days = [...new Set(dates)].sort().reverse();
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  if (days[0] !== today && days[0] !== yesterday) return 0;
+  let streak = 1;
+  for (let i = 1; i < days.length; i++) {
+    const prev = new Date(days[i - 1] + "T00:00:00Z").getTime();
+    const cur = new Date(days[i] + "T00:00:00Z").getTime();
+    if (prev - cur === 864e5) streak++;
+    else break;
+  }
+  return streak;
+}
 
 async function gate(req, env, url) {
   const path = url.pathname;

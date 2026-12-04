@@ -150,6 +150,23 @@
     document.querySelectorAll(".reveal").forEach((n) => io.observe(n));
   }
 
+  function theme() {
+    const saved = localStorage.getItem("pb_theme") || "light";
+    document.documentElement.setAttribute("data-theme", saved);
+    const btn = el("button", "theme-btn");
+    btn.type = "button";
+    btn.setAttribute("aria-label", "Toggle dark mode");
+    btn.textContent = saved === "dark" ? "☀" : "☾";
+    btn.onclick = () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("pb_theme", next);
+      btn.textContent = next === "dark" ? "☀" : "☾";
+    };
+    const nav = document.querySelector(".topbar nav");
+    if (nav) nav.appendChild(btn);
+  }
+
   function welcomeCard() {
     if (/admin\.html$/i.test(location.pathname)) return;
     if (sessionStorage.getItem("pb_welcome") === "1") return;
@@ -221,6 +238,7 @@
     paintAuth();
     reveal();
     scrollUi();
+    theme();
     welcomeCard();
 
     // copying text from papers/gallery needs an account
