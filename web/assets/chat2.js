@@ -166,30 +166,58 @@
       const host = $("chatList");
       host.innerHTML = "";
       (data.chats || []).forEach((c) => {
-        const wrap = document.createElement("div");
-        wrap.className = "c2-item-wrap";
+        const row = document.createElement("div");
+        row.className = "c2-item-row";
 
-        const b = document.createElement("button");
-        b.className = "c2-item" + (c.id === chatId ? " on" : "");
-        b.textContent = c.title || "New chat";
-        b.title = c.title || "";
-        b.onclick = () => openChat(c.id);
+        const label = document.createElement("button");
+        label.className = "c2-item" + (c.id === chatId ? " on" : "");
+        label.textContent = c.title || "New chat";
+        label.title = c.title || "";
+        label.onclick = () => openChat(c.id);
 
         const tools = document.createElement("span");
         tools.className = "c2-tools";
-        tools.innerHTML = '<button data-t="rename" title="Rename">✏️</button><button data-t="del" title="Delete">🗑️</button>';
+        const ren = document.createElement("button");
+        ren.type = "button";
+        ren.textContent = "✎";
+        ren.title = "Rename";
+        const del = document.createElement("button");
+        del.type = "button";
+        del.textContent = "✕";
+        del.title = "Delete";
+        tools.appendChild(ren);
+        tools.appendChild(del);
 
-        tools.querySelector('[data-t="rename"]').onclick = async (e) => {
+        ren.onclick = (e) => {
           e.stopPropagation();
-          const title = prompt("Rename chat", c.title || "New chat");
-          if (!title) return;
-          try {
-            await UI.api("/chat2/" + c.id + "/retitle", { method: "POST", body: JSON.stringify({ title }) });
+          const input = document.createElement("input");
+          input.className = "c2-rename-input";
+          input.value = c.title || "";
+          input.maxLength = 60;
+          row.replaceChild(input, label);
+          input.focus();
+          input.select();
+
+          let done = false;
+          const commit = async (save) => {
+            if (done) return;
+            done = true;
+            const title = input.value.trim();
+            if (save && title && title !== c.title) {
+              try {
+                await UI.api("/chat2/" + c.id + "/retitle", { method: "POST", body: JSON.stringify({ title }) });
+              } catch { UI.toast("Could not rename"); }
+            }
             loadList($("search").value.trim());
-          } catch { UI.toast("Could not rename"); }
+          };
+          input.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") { ev.preventDefault(); commit(true); }
+            if (ev.key === "Escape") { ev.preventDefault(); commit(false); }
+          });
+          input.addEventListener("blur", () => commit(true));
         };
 
-        tools.querySelector('[data-t="del"]').onclick = async (e) => {
+        del.onclick = async (e) => {
           e.stopPropagation();
           if (!confirm("Delete this chat?")) return;
           try {
@@ -202,9 +230,9 @@
           } catch { UI.toast("Could not delete"); }
         };
 
-        wrap.appendChild(b);
-        wrap.appendChild(tools);
-        host.appendChild(wrap);
+        row.appendChild(label);
+        row.appendChild(tools);
+        host.appendChild(row);
       });
       if (!(data.chats || []).length) host.innerHTML = '<div class="section-sub" style="font-size:12px;padding:6px">No chats yet.</div>';
     } catch {}
@@ -232,6 +260,7 @@
       });
       if (!(data.messages || []).length) msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask your first question.</p></div>';
       loadList($("search").value.trim());
+      closeDrawer();
       scroll();
     } catch (e) { UI.toast(e.message || "Could not open chat"); }
   }
@@ -263,7 +292,15 @@
     loadList();
   };
 
-  $("toggleSide").onclick = () => $("side").classList.toggle("open");
+  function closeDrawer() {
+    $("side").classList.remove("open");
+    $("sideBackdrop").classList.remove("on");
+  }
+  $("toggleSide").onclick = () => {
+    const open = $("side").classList.toggle("open");
+    $("sideBackdrop").classList.toggle("on", open);
+  };
+  $("sideBackdrop").onclick = closeDrawer;
   $("search").addEventListener("input", (e) => loadList(e.target.value.trim()));
 
 

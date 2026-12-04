@@ -23,14 +23,23 @@
     .c2-item { text-align: left; border: 0; background: transparent; padding: 9px 10px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 13px; color: #41506a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .c2-item:hover { background: #f2f6fd; }
     .c2-item.on { background: #eaf1ff; color: #1d4f8c; font-weight: 600; }
-    .c2-item-wrap { position: relative; display: flex; align-items: center; }
-    .c2-item-wrap .c2-item { flex: 1; padding-right: 52px; }
-    .c2-tools { display: none; position: absolute; right: 4px; gap: 2px; }
-    .c2-item-wrap:hover .c2-tools { display: inline-flex; }
-    .c2-tools button { border: 0; background: #fff; border-radius: 6px; cursor: pointer; font-size: 11px; padding: 3px 5px; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-    .c2-tools button:hover { background: #eef2f9; }
-    [data-theme="dark"] .c2-tools button { background: #1a2942; }
-    [data-theme="dark"] .c2-tools button:hover { background: #24344f; }
+    .c2-item-row { display: flex; align-items: center; gap: 2px; border-radius: 10px; padding-right: 2px; }
+    .c2-item-row:hover { background: #f2f6fd; }
+    .c2-item-row .c2-item { flex: 1; min-width: 0; background: transparent; }
+    .c2-item-row .c2-item:hover { background: transparent; }
+    .c2-tools { display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
+    .c2-item-row:hover .c2-tools, .c2-item-row:focus-within .c2-tools { opacity: 1; }
+    .c2-tools button {
+      width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 7px;
+      background: #fff; color: #5b6776; cursor: pointer; font-size: 13px; line-height: 1;
+      box-shadow: 0 1px 3px rgba(11,37,69,.12);
+    }
+    .c2-tools button:hover { background: #e9eff9; color: #0b2545; }
+    .c2-rename-input { width: 100%; padding: 6px 8px; border: 1px solid var(--gold); border-radius: 8px; font: inherit; font-size: 13px; }
+    [data-theme="dark"] .c2-item-row:hover { background: #17263d; }
+    [data-theme="dark"] .c2-tools button { background: #1a2942; color: #c7d6ec; }
+    [data-theme="dark"] .c2-tools button:hover { background: #24344f; color: #fff; }
+    [data-theme="dark"] .c2-rename-input { background: #0f1a2b; border-color: #ffb703; color: #e6eefc; }
     .c2-main { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; height: calc(100vh - 96px); }
     .c2-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); background: #fbfcff; }
     .c2-bar select, .c2-bar input { padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; font: inherit; font-size: 12.5px; background: #fff; }
@@ -98,12 +107,33 @@
     [data-theme="dark"] .c2-item { color: #c7d6ec; }
     [data-theme="dark"] .c2-item.on { background: #1d3355; color: #fff; }
     [data-theme="dark"] .c2-bar select, [data-theme="dark"] .c2-bar input, [data-theme="dark"] .c2-search { background: #1a2942; border-color: #2a3d5c; color: #e6eefc; }
+    .c2-backdrop { display: none; }
     @media (max-width: 860px) {
-      .c2 { grid-template-columns: 1fr; padding: 8px; }
-      .c2-side { display: none; height: auto; position: static; }
-      .c2-side.open { display: flex; }
-      .c2-main { height: calc(100vh - 120px); }
-      .msg-row { max-width: 96%; }
+      .c2 { display: block; padding: 0; height: calc(100dvh - 56px); }
+      .c2-side {
+        position: fixed; top: 56px; bottom: 0; left: 0; width: 84%; max-width: 320px;
+        z-index: 31; height: auto; border-radius: 0 18px 18px 0; border-left: 0;
+        transform: translateX(-104%); transition: transform .25s ease; box-shadow: 0 20px 60px rgba(0,0,0,.3);
+      }
+      .c2-side.open { transform: none; }
+      .c2-backdrop.on { display: block; position: fixed; inset: 0; background: rgba(5,15,30,.45); z-index: 30; }
+      .c2-main { height: calc(100dvh - 56px); border-radius: 0; border: 0; }
+      .c2-bar { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 8px; }
+      .c2-bar select, .c2-bar input { flex: 0 0 auto; font-size: 12px; }
+      .c2-bar input#chapter { width: 120px !important; }
+      .model-chips { display: none; }
+      .c2-msgs { padding: 12px; }
+      .msg-row { max-width: 94%; }
+      .bubble { font-size: 14px; }
+      .c2-composer { gap: 6px; padding: 8px; }
+      .attach-btn { width: 40px; height: 40px; font-size: 16px; }
+      .send-btn { padding: 10px 14px; font-size: 14px; }
+      .preview-card { width: 190px; max-width: 44vw; }
+      .c2-tools { opacity: 1; }
+    }
+    @media (max-width: 420px) {
+      .c2-bar select { max-width: 108px; }
+      #toggleSide { padding: 6px 9px; }
     }
   </style>
 </head>
@@ -121,6 +151,7 @@
   </header>
 
   <div class="drop-zone" id="dropZone">Drop an image or PDF to attach</div>
+  <div class="c2-backdrop" id="sideBackdrop"></div>
   <div class="c2">
     <aside class="c2-side" id="side">
       <button class="btn btn-gold c2-new" id="newChat" type="button">+ New chat</button>
