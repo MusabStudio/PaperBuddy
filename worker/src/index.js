@@ -166,7 +166,8 @@ async function callAI(env, messages, { maxTokens = 3000, temperature = 0.2, effo
   if (!apiKey) throw new Error("no_key");
 
   const base = env.AI_BASE || AI_BASE;
-  const model = env.AI_MODEL || AI_MODEL;
+  const models = [env.AI_MODEL || AI_MODEL, env.AI_MODEL_FALLBACK].filter(Boolean);
+  let model = models[0];
 
   async function once(useEffort, tokens) {
     const body = { model, messages, temperature, top_p: 0.9, max_tokens: tokens };
@@ -208,7 +209,14 @@ async function callAI(env, messages, { maxTokens = 3000, temperature = 0.2, effo
       throw new Error("empty_reply");
     } catch (e) {
       lastErr = e;
-      const retryable = !e.status || e.status === 429 || e.status >= 500 || /timeout|abort/i.test(String(e.message));
+      const msg = String(e.message || e);
+      const modelIssue = /region|not available|balance|prepaid|freeusage|free usage|invalid model|model_not_found/i.test(msg);
+      if (modelIssue && models.length > 1 && model === models[0]) {
+        model = models[1];
+        i -= 1;                       // retry this attempt with the fallback
+        continue;
+      }
+      const retryable = !e.status || e.status === 429 || e.status >= 500 || /timeout|abort/i.test(msg);
       if (!retryable || i === 2) throw e;
       await new Promise((r) => setTimeout(r, 700 * (i + 1)));
     }
@@ -783,9 +791,15 @@ async function handleApi(req, env, url) {
       const msg = String(err && err.message || err);
       const busy = err && (err.status === 429 || /429|rate/i.test(msg));
       const noCredit = /402|prepaid|balance|quota|credit/i.test(msg);
+      const freeLimit = /freeusage|free usage/i.test(msg);
+      const region = /region|not available/i.test(msg);
       return json({
-        reply: noCredit
-          ? "The AI is paused right now — the API account is out of credits. Practice checking still works, and the helper will come back once credits are added."
+        reply: freeLimit
+          ? "Free models only work inside the OpenCode app, not through the API. Add a small balance (or switch to a paid model) and the helper starts working instantly."
+          : region
+            ? "That model is not available in your region. Pick another model and it will work."
+            : noCredit
+              ? "The AI is paused right now — the API account has no balance. Practice checking still works, and the helper returns as soon as balance is added."
           : busy
             ? "The helper is getting a lot of questions right now. Wait a few seconds and send it again."
             : "The helper could not answer that one. Try rephrasing it, or ask again in a moment.",
