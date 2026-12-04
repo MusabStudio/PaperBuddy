@@ -177,6 +177,8 @@ async function callAI(env, messages, { maxTokens = 3000, temperature = 0.2, effo
       headers: {
         authorization: `Bearer ${apiKey}`,
         "content-type": "application/json",
+        // OpenCode Go routing header
+        "x-opencode-session": crypto.randomUUID(),
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(90000),
