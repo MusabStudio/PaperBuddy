@@ -5,6 +5,7 @@
   let chatId = null;
   let streaming = false;
   let controller = null;
+  let pendingImage = null;
   let context = { mode: "study", board: "BIEK", klass: "XI", subject: "Physics", chapter: "" };
 
   /* ---------- helpers ---------- */
@@ -194,14 +195,66 @@
   $("toggleSide").onclick = () => $("side").classList.toggle("open");
   $("search").addEventListener("input", (e) => loadList(e.target.value.trim()));
 
+
+  /* ---------- image attach ---------- */
+  $("attach").onclick = () => $("file").click();
+
+  $("file").addEventListener("change", async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    e.target.value = "";
+    if (!/^image\/(png|jpe?g|webp)$/.test(f.type)) return UI.toast("Only JPG, PNG or WebP");
+    if (f.size > 4 * 1024 * 1024) return UI.toast("Image must be under 4 MB");
+
+    $("attach").textContent = "…";
+    try {
+      const ext = f.type === "image/png" ? "png" : f.type === "image/webp" ? "webp" : "jpg";
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "x-ext": ext, "content-type": "application/octet-stream" },
+        credentials: "same-origin",
+        body: f,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Upload failed");
+      pendingImage = data.id;
+      $("previewImg").src = data.url;
+      $("preview").hidden = false;
+      UI.toast("Image attached");
+    } catch (err) {
+      UI.toast(err.message || "Upload failed");
+    } finally {
+      $("attach").textContent = "📎";
+    }
+  });
+
+  $("clearImg").onclick = () => {
+    pendingImage = null;
+    $("preview").hidden = true;
+    $("previewImg").src = "";
+  };
+
   /* ---------- send ---------- */
   async function send(text, action, regenerate) {
     if (streaming) return;
     const content = (text || "").trim();
-    if (!content && !regenerate) return;
+    const image = pendingImage;
+    if (!content && !image && !regenerate) return;
 
     await ensureChat();
-    if (!regenerate) addMessage("user", content);
+    let userRow = null;
+    if (!regenerate) {
+      userRow = addMessage("user", content || "📷 Image");
+      if (image) {
+        const img = document.createElement("img");
+        img.className = "attach";
+        img.src = $("previewImg").src;
+        img.alt = "attached image";
+        userRow.bubble.appendChild(img);
+      }
+      pendingImage = null;
+      $("preview").hidden = true;
+    }
 
     const t = typingBubble();
     const sendBtn = $("send");
@@ -221,7 +274,7 @@
         headers: { "content-type": "application/json" },
         credentials: "same-origin",
         signal: ac.signal,
-        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate }),
+        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, image: image || "" }),
       });
 
       const ctype = res.headers.get("content-type") || "";

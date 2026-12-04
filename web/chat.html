@@ -55,6 +55,13 @@
     .c2-composer textarea:focus { outline: none; border-color: var(--navy-2); }
     .send-btn { border: 0; border-radius: 12px; padding: 12px 18px; font: inherit; font-weight: 700; cursor: pointer; background: linear-gradient(135deg,#ffb703,#fb8500); color: #0b2545; }
     .send-btn.stop { background: #fdecec; color: #a11; }
+    .attach-btn { border: 1px solid var(--line); background: #fff; border-radius: 12px; width: 44px; height: 44px; cursor: pointer; font-size: 18px; }
+    .attach-btn:hover { border-color: var(--gold); }
+    .preview { position: relative; width: 54px; height: 54px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+    .preview img { width: 100%; height: 100%; object-fit: cover; }
+    .preview button { position: absolute; top: 1px; right: 1px; width: 18px; height: 18px; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 10px; cursor: pointer; line-height: 1; }
+    .bubble img.attach { max-width: 220px; border-radius: 10px; display: block; margin-top: 6px; }
+    [data-theme="dark"] .attach-btn { background: #17263d; border-color: #27395a; color: #e6eefc; }
     .typing { display: inline-flex; gap: 5px; }
     .typing i { width: 6px; height: 6px; border-radius: 50%; background: #8b9ab4; animation: td 1.1s infinite; }
     .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
@@ -128,6 +135,12 @@
       </div>
 
       <form class="c2-composer" id="form">
+        <button class="attach-btn" id="attach" type="button" title="Attach an image">📎</button>
+        <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+        <div class="preview" id="preview" hidden>
+          <img id="previewImg" alt="attachment">
+          <button type="button" id="clearImg" aria-label="Remove image">✕</button>
+        </div>
         <textarea id="input" placeholder="Ask anything…  (Enter to send, Shift+Enter for a new line)" rows="1"></textarea>
         <button class="send-btn" id="send" type="submit">Send</button>
       </form>

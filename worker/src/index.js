@@ -487,6 +487,36 @@ async function handleApi(req, env, url) {
 
 
   /* ---------------- chat 2.0 ---------------- */
+
+  if (path === "/upload" && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in to upload.", 401);
+    if (!env.MEDIA_URL || !env.MEDIA_TOKEN) return bad("Media storage is not configured.", 503);
+
+    const ext = String(req.headers.get("x-ext") || "").toLowerCase();
+    if (!["jpg", "jpeg", "png", "webp"].includes(ext)) return bad("Only images are supported.", 415);
+
+    const buf = await req.arrayBuffer();
+    if (!buf || buf.byteLength === 0) return bad("Empty file.");
+    if (buf.byteLength > 4 * 1024 * 1024) return bad("Image is larger than 4 MB.", 413);
+
+    const up = await fetch(String(env.MEDIA_URL).replace(/\/$/, "") + "/upload", {
+      method: "POST",
+      headers: {
+        "x-token": env.MEDIA_TOKEN,
+        "x-ext": ext,
+        "content-type": "application/octet-stream",
+      },
+      body: buf,
+    }).catch(() => null);
+
+    if (!up || !up.ok) return bad("Upload failed.", 502);
+    const j = await up.json().catch(() => null);
+    if (!j || !j.id) return bad("Upload failed.", 502);
+
+    return json({ id: j.id, url: String(env.MEDIA_URL).replace(/\/$/, "") + j.url, bytes: j.bytes });
+  }
+
   if (path === "/chat2/new" && method === "POST") {
     const user = await currentUser(req, env);
     if (!user) return bad("Sign in to chat.", 401);
@@ -534,6 +564,7 @@ async function handleApi(req, env, url) {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
     const regenerate = !!body.regenerate;
+    const imageId = String(body.image || "").replace(/[^\w.-]/g, "");
     let userText = String(body.content || "").slice(0, 4000);
 
     if (regenerate) {
@@ -549,6 +580,67 @@ async function handleApi(req, env, url) {
       await env.DB.prepare(
         "INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)"
       ).bind(crypto.randomUUID(), chatId, "user", userText, null, Date.now()).run();
+    }
+
+
+    // ---- image understanding (MiMo) ----
+    if (imageId && env.MEDIA_URL) {
+      const apiKey = env.AI_KEY || env.REFLECTION_API_KEY;
+      if (!apiKey) return bad("AI key missing.", 503);
+      const base = env.AI_BASE || AI_BASE;
+      const visionModel = env.VISION_MODEL || "mimo-v2.6-flash";
+
+      const imgRes = await fetch(String(env.MEDIA_URL).replace(/\/$/, "") + "/i/" + imageId).catch(() => null);
+      if (!imgRes || !imgRes.ok) return bad("Image not found.", 404);
+      const bytes = new Uint8Array(await imgRes.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      const mime = imageId.endsWith(".png") ? "image/png" : imageId.endsWith(".webp") ? "image/webp" : "image/jpeg";
+      const dataUrl = "data:" + mime + ";base64," + btoa(bin);
+
+      const prior = await env.DB.prepare(
+        "SELECT role, content FROM chat_messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT 6"
+      ).bind(chatId).all();
+      const history = (prior.results || []).reverse().map((m) => ({ role: m.role, content: m.content }));
+
+      const system = chat2System({ mode: chat.mode, board: chat.board, klass: chat.klass, subject: chat.subject, chapter: chat.chapter, action });
+      const ask = userText.trim() || "Read this image and explain what it shows. If it is a question, answer it.";
+
+      try {
+        const up = await fetch(`${base}/chat/completions`, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${apiKey}`,
+            "content-type": "application/json",
+            "x-opencode-session": crypto.randomUUID(),
+          },
+          body: JSON.stringify({
+            model: visionModel,
+            max_tokens: 900,
+            temperature: 0.2,
+            messages: [
+              { role: "system", content: system },
+              ...history,
+              { role: "user", content: [
+                { type: "text", text: ask },
+                { type: "image_url", image_url: { url: dataUrl } },
+              ] },
+            ],
+          }),
+        });
+        if (!up.ok) throw new Error("vision_" + up.status);
+        const data = await up.json();
+        const reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "I could not read that image.";
+        const mid = crypto.randomUUID();
+        const title = chat.title === "New chat" ? (userText || "Image question").slice(0, 48) : chat.title;
+        await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
+          .bind(mid, chatId, "assistant", reply, JSON.stringify({ image: imageId }), Date.now()).run();
+        await env.DB.prepare("UPDATE chats SET updated_at = ?, title = ? WHERE id = ?")
+          .bind(Date.now(), title, chatId).run();
+        return json({ reply, image: imageId, title, id: mid });
+      } catch (e) {
+        return json({ error: "vision_failed", message: "Could not read that image. Try a clearer photo." }, 502);
+      }
     }
 
     const guard = /^(please\s+)?(solve|do|write|complete|finish|answer)\b[\s\S]{0,50}\b(this|it|my|the|question|assignment|homework|paper|test)\b/i;
