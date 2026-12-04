@@ -16,22 +16,6 @@
        </a>`).join("");
   }
 
-  // feature panel
-  const feature = document.getElementById("feature");
-  if (feature) {
-    const first = board.groups[0];
-    const isAdvanced = !!first.advanced;
-    feature.querySelector("[data-feature-name]").textContent = first.name;
-    feature.querySelector("[data-feature-sub]").textContent = first.subjects.join(" · ");
-    feature.querySelector("[data-feature-state]").textContent = board.status === "live" ? "LIVE NOW" : "FILES COMING SOON";
-    feature.querySelector("[data-feature-state]").className = "state " + (board.status === "live" ? "live" : "soon");
-    const rows = feature.querySelector("[data-feature-rows]");
-    rows.innerHTML = board.status === "live"
-      ? `<a class="btn btn-gold shine" href="papers.html?board=${board.id}&part=1&group=${first.folder}">Part I · Class XI</a>
-         <a class="btn btn-gold shine" href="papers.html?board=${board.id}&part=2&group=${first.folder}">Part II · Class XII</a>`
-      : `<span class="state soon">Papers pending</span>`;
-  }
-
   function matches(g) {
     if (!query) return true;
     return (g.name + " " + g.subjects.join(" ")).toLowerCase().includes(query);

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>For teachers | PaperBuddy</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/app2.css">
+  <link rel="stylesheet" href="assets/widget.css">
+  <link rel="stylesheet" href="assets/premium.css">
+  <link rel="stylesheet" href="assets/glass.css">
+  <style>
+    .t-wrap { max-width: 1000px; margin: 0 auto; }
+    .t-gate { max-width: 420px; margin: 50px auto; background:#fff; border:1px solid var(--line); border-radius:18px; padding:24px; }
+    .class-card { background:#fff; border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; }
+    .class-head { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center; }
+    .code-pill { font-family: ui-monospace, monospace; font-size:18px; letter-spacing:2px; background:#0b2545; color:#fff; padding:6px 12px; border-radius:10px; }
+    .roster { width:100%; border-collapse:collapse; font-size:13px; margin-top:12px; }
+    .roster th, .roster td { text-align:left; padding:8px; border-bottom:1px solid #eef2f9; }
+    .roster th { font-size:11px; text-transform:uppercase; color:var(--muted); }
+    .empty-row { color:var(--muted); font-size:13px; padding:10px 0; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="logo">Z</span>
+      <div><div class="brand-title">PaperBuddy</div><div class="brand-sub">For teachers</div></div>
+    </a>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="groups.html">Groups</a>
+      <a href="library.html">Library</a>
+      <a href="practice.html">Practice</a>
+      <span id="auth-slot"></span>
+    </nav>
+  </header>
+
+  <section class="hero small">
+    <div class="hero-inner">
+      <p class="eyebrow">Teachers</p>
+      <h1>Class <span class="hl">dashboard</span></h1>
+      <p class="lead">Create a class, share the code, and see who is practising.</p>
+    </div>
+  </section>
+
+  <main>
+    <div class="t-wrap">
+      <section class="t-gate" id="gate">
+        <h3 style="margin:0 0 6px;color:var(--navy)">Teacher key</h3>
+        <p class="section-sub" style="margin-top:0">Ask the site owner for the key.</p>
+        <input id="key" type="password" placeholder="Teacher key" style="width:100%;padding:12px;border:2px solid #e7ecf6;border-radius:12px;font:inherit;margin-bottom:10px">
+        <button class="btn btn-gold" id="unlock" type="button" style="width:100%">Unlock</button>
+        <p class="form-msg err" id="err"></p>
+      </section>
+
+      <section id="panel" hidden>
+        <div class="panel" style="margin-bottom:16px">
+          <h3 style="margin-top:0">Create a class</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input id="class-name" placeholder="e.g. XI-B Pre-Medical" style="flex:1;min-width:220px;padding:11px 13px;border:2px solid #e7ecf6;border-radius:12px;font:inherit">
+            <button class="btn btn-gold" id="create" type="button">Create</button>
+          </div>
+          <p class="form-msg" id="create-msg"></p>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+          <h3 style="margin:0;color:var(--navy)">My classes</h3>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-small" id="refresh" type="button">↻ Refresh</button>
+            <button class="btn btn-small" id="lock" type="button">Lock</button>
+          </div>
+        </div>
+        <div id="classes"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <p>Practice material only. Not affiliated with ZUEB or BIEK.</p>
+    <p class="disclosure">Built by a student. Code written with AI assistance; the board papers belong to ZUEB and BIEK.</p>
+    <p class="social"><a href="about.html">About this site</a></p>
+    <p class="social"><a href="teacher.html">For teachers</a></p>
+  </footer>
+
+  <script src="assets/site.js" defer></script>
+  <script src="assets/teacher.js" defer></script>
+</body>
+</html>

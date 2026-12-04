@@ -117,5 +117,37 @@
     window.UI.paintAuth();
   });
 
+  const joinBtn = $("join-class");
+  if (joinBtn) {
+    joinBtn.onclick = async () => {
+      const msg = $("class-msg");
+      const code = $("class-code").value.trim();
+      if (!code) return;
+      msg.className = "form-msg";
+      msg.textContent = "Joining…";
+      try {
+        const r = await API("/class/join", { method: "POST", body: JSON.stringify({ code }) });
+        msg.className = "form-msg ok";
+        msg.textContent = "Joined " + r.className;
+        $("class-code").value = "";
+        loadClasses();
+      } catch (e) {
+        msg.className = "form-msg err";
+        msg.textContent = e.message || "Could not join.";
+      }
+    };
+  }
+
+  async function loadClasses() {
+    const host = $("my-classes");
+    if (!host) return;
+    try {
+      const r = await API("/class/mine");
+      host.innerHTML = (r.classes || []).map((c) =>
+        `<span class="mini-chip">${c.name}</span>`).join("");
+    } catch {}
+  }
+
   load();
+  loadClasses();
 })();

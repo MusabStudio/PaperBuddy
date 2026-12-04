@@ -162,7 +162,8 @@ function computeBadges(attempts) {
 /* ---------------- AI ---------------- */
 
 async function callAI(env, messages, { maxTokens = 3000, temperature = 0.2, effort = "low" } = {}) {
-  if (!env.REFLECTION_API_KEY) throw new Error("no_key");
+  const apiKey = env.AI_KEY || env.REFLECTION_API_KEY;
+  if (!apiKey) throw new Error("no_key");
 
   const base = env.AI_BASE || AI_BASE;
   const model = env.AI_MODEL || AI_MODEL;
@@ -173,7 +174,7 @@ async function callAI(env, messages, { maxTokens = 3000, temperature = 0.2, effo
     const res = await fetch(`${base}/chat/completions`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${env.REFLECTION_API_KEY}`,
+        authorization: `Bearer ${apiKey}`,
         "content-type": "application/json",
       },
       body: JSON.stringify(body),
@@ -397,6 +398,89 @@ async function handleApi(req, env, url) {
   const path = url.pathname.replace(/^\/api/, "");
   const method = req.method;
 
+
+  /* ---------------- teacher ---------------- */
+  async function teacherOk(env, given) {
+    if (!env.TEACHER_KEY_HASH || !given) return false;
+    return (await sha256hex(given)) === String(env.TEACHER_KEY_HASH).toLowerCase();
+  }
+
+  if (path === "/teacher/overview" && method === "POST") {
+    const body = await req.json().catch(() => ({}));
+    if (!(await teacherOk(env, req.headers.get("x-teacher-key") || body.key))) {
+      return bad("Wrong teacher key.", 401);
+    }
+
+    const classes = await env.DB.prepare(
+      "SELECT id, name, code, created_at FROM classes ORDER BY created_at DESC"
+    ).all();
+
+    const out = [];
+    for (const c of classes.results || []) {
+      const rows = await env.DB.prepare(
+        `SELECT u.name, u.email,
+                (SELECT COUNT(*) FROM attempts a WHERE a.user_id = u.id) AS attempts,
+                (SELECT COALESCE(SUM(a.answered),0) FROM attempts a WHERE a.user_id = u.id) AS answers,
+                (SELECT MAX(a.created_at) FROM attempts a WHERE a.user_id = u.id) AS last,
+                (SELECT MAX(CASE WHEN a.total > 0 THEN a.score * 1.0 / a.total ELSE 0 END)
+                   FROM attempts a WHERE a.user_id = u.id) AS best
+           FROM class_members m JOIN users u ON u.id = m.user_id
+          WHERE m.class_id = ?
+          ORDER BY u.name`
+      ).bind(c.id).all();
+      out.push({ ...c, members: rows.results || [] });
+    }
+    return json({ classes: out });
+  }
+
+  if (path === "/teacher/create" && method === "POST") {
+    const body = await req.json().catch(() => ({}));
+    if (!(await teacherOk(env, req.headers.get("x-teacher-key") || body.key))) {
+      return bad("Wrong teacher key.", 401);
+    }
+    const name = String(body.name || "").trim().slice(0, 60);
+    if (!name) return bad("Class name is required.");
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(6)))
+      .map((b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
+    const id = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO classes (id,name,code,created_at) VALUES (?,?,?,?)")
+      .bind(id, name, code, Date.now()).run();
+    return json({ ok: true, id, name, code });
+  }
+
+  if (path === "/teacher/delete" && method === "POST") {
+    const body = await req.json().catch(() => ({}));
+    if (!(await teacherOk(env, req.headers.get("x-teacher-key") || body.key))) {
+      return bad("Wrong teacher key.", 401);
+    }
+    if (!body.id) return bad("Class id required.");
+    await env.DB.prepare("DELETE FROM class_members WHERE class_id = ?").bind(body.id).run();
+    await env.DB.prepare("DELETE FROM classes WHERE id = ?").bind(body.id).run();
+    return json({ ok: true });
+  }
+
+  if (path === "/class/join" && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in to join a class.", 401);
+    const { code } = await req.json().catch(() => ({}));
+    const cls = await env.DB.prepare("SELECT id, name FROM classes WHERE code = ?")
+      .bind(String(code || "").trim().toUpperCase()).first();
+    if (!cls) return bad("That class code does not exist.", 404);
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO class_members (class_id,user_id,joined_at) VALUES (?,?,?)"
+    ).bind(cls.id, user.id, Date.now()).run();
+    return json({ ok: true, className: cls.name });
+  }
+
+  if (path === "/class/mine" && method === "GET") {
+    const user = await currentUser(req, env);
+    if (!user) return json({ classes: [] });
+    const rows = await env.DB.prepare(
+      "SELECT c.name FROM class_members m JOIN classes c ON c.id = m.class_id WHERE m.user_id = ?"
+    ).bind(user.id).all();
+    return json({ classes: rows.results || [] });
+  }
+
   if (path === "/admin/overview" && method === "POST") {
     const body = await req.json().catch(() => ({}));
     const given = req.headers.get("x-admin-key") || body.key || "";
@@ -457,7 +541,7 @@ async function handleApi(req, env, url) {
   }
 
   if (path === "/capabilities" && method === "GET") {
-    return json({ ai: !!env.REFLECTION_API_KEY, vision: false, model: env.AI_MODEL || AI_MODEL });
+    return json({ ai: !!(env.AI_KEY || env.REFLECTION_API_KEY), vision: false, model: env.AI_MODEL || AI_MODEL });
   }
 
   if (path === "/papers" && method === "GET") {
@@ -553,7 +637,7 @@ async function handleApi(req, env, url) {
     if (!user) return bad("Sign in to generate a practice set.", 401);
     const { part, group, subject } = await req.json().catch(() => ({}));
     if (!subject) return bad("Pick a subject first.");
-    if (!env.REFLECTION_API_KEY) return bad("Practice generation needs the AI key.", 503);
+    if (!(env.AI_KEY || env.REFLECTION_API_KEY)) return bad("Practice generation needs the AI key.", 503);
 
     const partLabel = part === "1" ? "Part I (Class XI)" : part === "A" ? "HSSC Advanced" : "Part II (Class XII)";
     const system = generateSystem(partLabel, group, subject);
