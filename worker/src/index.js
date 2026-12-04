@@ -787,7 +787,7 @@ async function handleApi(req, env, url) {
         { role: "system", content: system },
         ...prior,
         { role: "user", content: text },
-      ], { maxTokens: 3000, temperature: 0.4 });
+      ], { maxTokens: 900, temperature: 0.4 });
       return json({ reply: out.includes("4 wall") ? WALL : out.slice(0, 2000) });
     } catch (err) {
       const msg = String(err && err.message || err);
