@@ -4,6 +4,7 @@ import { cards } from "./data/flashcards.js";
 import {
   WALL,
   CHAT_SYSTEM,
+  chat2System,
   gradePaperSystem,
   gradePhotoSystem,
   generateSystem,
@@ -482,6 +483,234 @@ async function handleApi(req, env, url) {
       "SELECT c.name FROM class_members m JOIN classes c ON c.id = m.class_id WHERE m.user_id = ?"
     ).bind(user.id).all();
     return json({ classes: rows.results || [] });
+  }
+
+
+  /* ---------------- chat 2.0 ---------------- */
+  if (path === "/chat2/new" && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in to chat.", 401);
+    const b = await req.json().catch(() => ({}));
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    await env.DB.prepare(
+      "INSERT INTO chats (id,user_id,title,mode,board,klass,subject,chapter,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+    ).bind(id, user.id, "New chat", b.mode === "general" ? "general" : "study",
+           b.board || "", b.klass || "", b.subject || "", b.chapter || "", now, now).run();
+    return json({ id });
+  }
+
+  if (path === "/chat2/list" && method === "GET") {
+    const user = await currentUser(req, env);
+    if (!user) return json({ chats: [] });
+    const rows = await env.DB.prepare(
+      "SELECT id,title,mode,board,klass,subject,chapter,updated_at FROM chats WHERE user_id = ? ORDER BY updated_at DESC LIMIT 50"
+    ).bind(user.id).all();
+    return json({ chats: rows.results || [] });
+  }
+
+  const c2 = path.match(/^\/chat2\/([\w-]+)$/);
+  if (c2 && method === "GET") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in to chat.", 401);
+    const chat = await env.DB.prepare("SELECT * FROM chats WHERE id = ? AND user_id = ?")
+      .bind(c2[1], user.id).first();
+    if (!chat) return bad("Chat not found", 404);
+    const msgs = await env.DB.prepare(
+      "SELECT id,role,content,created_at FROM chat_messages WHERE chat_id = ? ORDER BY created_at"
+    ).bind(c2[1]).all();
+    return json({ chat, messages: msgs.results || [] });
+  }
+
+  const c2m = path.match(/^\/chat2\/([\w-]+)\/message$/);
+  if (c2m && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in to chat.", 401);
+    const chatId = c2m[1];
+    const chat = await env.DB.prepare("SELECT * FROM chats WHERE id = ? AND user_id = ?")
+      .bind(chatId, user.id).first();
+    if (!chat) return bad("Chat not found", 404);
+
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action || "");
+    const regenerate = !!body.regenerate;
+    let userText = String(body.content || "").slice(0, 4000);
+
+    if (regenerate) {
+      const lastUser = await env.DB.prepare(
+        "SELECT content FROM chat_messages WHERE chat_id = ? AND role = 'user' ORDER BY created_at DESC LIMIT 1"
+      ).bind(chatId).first();
+      userText = lastUser ? lastUser.content : "";
+      await env.DB.prepare(
+        "DELETE FROM chat_messages WHERE id = (SELECT id FROM chat_messages WHERE chat_id = ? AND role = 'assistant' ORDER BY created_at DESC LIMIT 1)"
+      ).bind(chatId).run();
+    } else {
+      if (!userText.trim()) return bad("Message is empty.");
+      await env.DB.prepare(
+        "INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)"
+      ).bind(crypto.randomUUID(), chatId, "user", userText, null, Date.now()).run();
+    }
+
+    const guard = /^(please\s+)?(solve|do|write|complete|finish|answer)\b[\s\S]{0,50}\b(this|it|my|the|question|assignment|homework|paper|test)\b/i;
+    if (chat.mode !== "general" && guard.test(userText)) {
+      const reply = "Let's work through it together. What have you tried so far, and where exactly does it get stuck? I'll give you the method and a hint rather than the finished answer.";
+      const id = crypto.randomUUID();
+      await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
+        .bind(id, chatId, "assistant", reply, JSON.stringify({ guard: "homework" }), Date.now()).run();
+      return json({ reply, guard: "homework" });
+    }
+
+    if (/\\bmusab\\b|\\bmuzab\\b/i.test(userText)) {
+      const id = crypto.randomUUID();
+      await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
+        .bind(id, chatId, "assistant", WALL, JSON.stringify({ wall: true }), Date.now()).run();
+      return json({ reply: WALL, wall: true });
+    }
+
+    const history = await env.DB.prepare(
+      "SELECT role, content FROM chat_messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT 12"
+    ).bind(chatId).all();
+    const prior = (history.results || []).reverse().map((m) => ({ role: m.role, content: m.content }));
+
+    const system = chat2System({
+      mode: chat.mode,
+      board: chat.board,
+      klass: chat.klass,
+      subject: chat.subject,
+      chapter: chat.chapter,
+      action,
+    });
+
+    const apiKey = env.AI_KEY || env.REFLECTION_API_KEY;
+    if (!apiKey) return bad("AI key missing.", 503);
+    const base = env.AI_BASE || AI_BASE;
+    const model = env.AI_MODEL || AI_MODEL;
+
+    const upstream = await fetch(`${base}/chat/completions`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json",
+        "x-opencode-session": crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "system", content: system }, ...prior],
+        temperature: chat.mode === "general" ? 0.6 : 0.4,
+        max_tokens: chat.mode === "general" ? 600 : 1200,
+        stream: true,
+      }),
+    }).catch(() => null);
+
+    // fallback: no streaming
+    if (!upstream || !upstream.ok || !upstream.body) {
+      try {
+        const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: 1200, temperature: 0.4 });
+        const id = crypto.randomUUID();
+        const title = chat.title === "New chat" ? userText.slice(0, 48) : chat.title;
+        await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
+          .bind(id, chatId, "assistant", out, null, Date.now()).run();
+        await env.DB.prepare("UPDATE chats SET updated_at = ?, title = ? WHERE id = ?")
+          .bind(Date.now(), title, chatId).run();
+        return json({ reply: out, title });
+      } catch (e) {
+        return json({ error: "ai_unavailable", detail: String(e.message || e).slice(0, 120) }, 502);
+      }
+    }
+
+    let full = "";
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        const send = (obj) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+        const reader = upstream.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = "";
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, { stream: true });
+            let idx;
+            while ((idx = buf.indexOf("\n")) >= 0) {
+              const line = buf.slice(0, idx).trim();
+              buf = buf.slice(idx + 1);
+              if (!line.startsWith("data:")) continue;
+              const payload = line.slice(5).trim();
+              if (!payload || payload === "[DONE]") continue;
+              try {
+                const j = JSON.parse(payload);
+                const d = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+                if (d) { full += d; send({ t: d }); }
+              } catch {}
+            }
+          }
+        } catch (e) {}
+
+        const title = chat.title === "New chat" ? userText.slice(0, 48) : chat.title;
+        const mid = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
+          .bind(mid, chatId, "assistant", full || "(no answer)", null, Date.now()).run();
+        await env.DB.prepare("UPDATE chats SET updated_at = ?, title = ? WHERE id = ?")
+          .bind(Date.now(), title, chatId).run();
+        send({ done: true, title, id: mid });
+        controller.close();
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-store",
+        "x-accel-buffering": "no",
+      },
+    });
+  }
+
+
+  const c2c = path.match(/^\/chat2\/([\w-]+)\/context$/);
+  if (c2c && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in.", 401);
+    const b = await req.json().catch(() => ({}));
+    await env.DB.prepare(
+      "UPDATE chats SET mode = ?, board = ?, klass = ?, subject = ?, chapter = ?, updated_at = ? WHERE id = ? AND user_id = ?"
+    ).bind(b.mode === "general" ? "general" : "study", b.board || "", b.klass || "",
+           b.subject || "", b.chapter || "", Date.now(), c2c[1], user.id).run();
+    return json({ ok: true });
+  }
+
+  const c2f = path.match(/^\/chat2\/message\/([\w-]+)\/feedback$/);
+  if (c2f && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in.", 401);
+    const { value } = await req.json().catch(() => ({}));
+    const v = value === -1 ? -1 : 1;
+    await env.DB.prepare(
+      "INSERT OR REPLACE INTO message_feedback (message_id,user_id,value,created_at) VALUES (?,?,?,?)"
+    ).bind(c2f[1], user.id, v, Date.now()).run();
+    return json({ ok: true });
+  }
+
+  const c2r = path.match(/^\/chat2\/([\w-]+)\/retitle$/);
+  if (c2r && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in.", 401);
+    const { title } = await req.json().catch(() => ({}));
+    await env.DB.prepare("UPDATE chats SET title = ? WHERE id = ? AND user_id = ?")
+      .bind(String(title || "Chat").slice(0, 60), c2r[1], user.id).run();
+    return json({ ok: true });
+  }
+
+  if (path === "/search" && method === "GET") {
+    const user = await currentUser(req, env);
+    if (!user) return json({ chats: [] });
+    const q = url.searchParams.get("q") || "";
+    if (!q.trim()) return json({ chats: [] });
+    const rows = await env.DB.prepare(
+      "SELECT DISTINCT c.id, c.title FROM chats c JOIN chat_messages m ON m.chat_id = c.id WHERE c.user_id = ? AND (c.title LIKE ? OR m.content LIKE ?) ORDER BY c.updated_at DESC LIMIT 20"
+    ).bind(user.id, `%${q}%`, `%${q}%`).all();
+    return json({ chats: rows.results || [] });
   }
 
   if (path === "/admin/overview" && method === "POST") {

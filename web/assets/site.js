@@ -168,7 +168,7 @@
   }
 
   function welcomeCard() {
-    if (/admin\.html$/i.test(location.pathname)) return;
+    if (/admin\.html$/i.test(location.pathname) || /chat\.html$/i.test(location.pathname)) return;
     if (sessionStorage.getItem("pb_welcome") === "1") return;
     const card = el("aside", "welcome-card");
     card.innerHTML = `
