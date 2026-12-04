@@ -1,5 +1,7 @@
 /* Shared UI: nav state, auth, PDF viewer, creator badge, reveal animations. */
 (function () {
+  // set the theme before paint to avoid a white flash
+  try { document.documentElement.setAttribute("data-theme", localStorage.getItem("pb_theme") || "light"); } catch {}
   const WALL = null;
 
   function el(tag, cls, html) {

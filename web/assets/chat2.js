@@ -59,6 +59,7 @@
   function scroll() { msgs.scrollTop = msgs.scrollHeight; }
 
   function actions(row, msg) {
+    row.querySelectorAll(".m-actions").forEach((n) => n.remove());
     const bar = document.createElement("div");
     bar.className = "m-actions";
     bar.innerHTML = '<button data-a="copy" title="Copy">Copy</button>' +
@@ -212,6 +213,7 @@
 
     let full = "";
     let bubble = null;
+    let row = null;
 
     try {
       const res = await fetch("/api/chat2/" + chatId + "/message", {
@@ -235,8 +237,14 @@
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = "";
-      bubble = t.querySelector(".bubble");
-      bubble.textContent = "";
+      // first token: swap the typing dots for a real message row
+      const ensureRow = () => {
+        if (row) return;
+        t.remove();
+        const made = addMessage("assistant", "");
+        row = made.row;
+        bubble = made.bubble;
+      };
 
       while (true) {
         const { done, value } = await reader.read();
@@ -251,20 +259,22 @@
           let evt;
           try { evt = JSON.parse(line.slice(5).trim()); } catch { continue; }
           if (evt.t) {
+            ensureRow();
             full += evt.t;
             bubble.textContent = full;
             scroll();
           }
           if (evt.done) {
+            ensureRow();
             paint(bubble, full);
-            const row = bubble.parentElement;
             actions(row, { content: full, id: evt.id });
             loadList();
           }
         }
       }
-      if (full && bubble && !bubble.innerHTML.includes("<")) {
-        bubble.textContent = full;
+      if (full && bubble && !row.dataset.painted) {
+        paint(bubble, full);
+        row.dataset.painted = "1";
       }
     } catch (e) {
       if (e.name !== "AbortError") {
@@ -276,7 +286,8 @@
       controller = null;
       sendBtn.textContent = "Send";
       sendBtn.classList.remove("stop");
-      t.remove();
+      if (t.isConnected) t.remove();
+      if (!row && !full) addMessage("assistant", "No answer came back. Try again.");
     }
   }
 
