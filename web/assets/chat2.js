@@ -7,7 +7,7 @@
   let controller = null;
   let pendingImage = null;
   let previewUrl = null;
-  let context = { mode: "study", board: "BIEK", klass: "XI", subject: "Physics", chapter: "" };
+  let context = { mode: "general", board: "BIEK", klass: "XI", subject: "Physics", chapter: "" };
 
   /* ---------- helpers ---------- */
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -82,6 +82,12 @@
     row.appendChild(bar);
   }
 
+  function metaOf(m) {
+    if (!m) return {};
+    if (typeof m === "object") return m;
+    try { return JSON.parse(m); } catch { return {}; }
+  }
+
   function addMessage(role, text, meta) {
     $("empty")?.remove();
     const row = document.createElement("div");
@@ -89,8 +95,17 @@
     const bubble = document.createElement("div");
     bubble.className = "bubble " + (role === "user" ? "user" : "bot");
     row.appendChild(bubble);
-    if (role === "user") bubble.textContent = text;
-    else paint(bubble, text);
+    if (role === "user") {
+      bubble.textContent = text;
+      const img = metaOf(meta).image;
+      if (img) {
+        const i = document.createElement("img");
+        i.className = "attach";
+        i.src = "/api/media/" + img;
+        i.alt = "attached image";
+        bubble.appendChild(i);
+      }
+    } else paint(bubble, text);
     msgs.appendChild(row);
     if (role === "assistant") {
       const tag = document.createElement("div");
@@ -114,8 +129,9 @@
 
   /* ---------- context ---------- */
   function readContext() {
+    const modeEl = document.querySelector("#mode button.on");
     context = {
-      mode: document.querySelector("#mode button.on").dataset.mode,
+      mode: modeEl ? modeEl.dataset.mode : "general",
       board: $("board").value,
       klass: $("klass").value,
       subject: $("subject").value,
@@ -132,20 +148,11 @@
   }
 
   function syncModeUi() {
-    const general = document.querySelector("#mode button.on").dataset.mode === "general";
     ["board", "klass", "subject", "chapter"].forEach((id) => {
-      $(id).style.opacity = general ? ".45" : "1";
-      $(id).disabled = general;
+      const el = $(id);
+      if (el) { el.style.opacity = "1"; el.disabled = false; }
     });
   }
-
-  document.querySelectorAll("#mode button").forEach((b) => {
-    b.onclick = () => {
-      document.querySelectorAll("#mode button").forEach((x) => x.classList.toggle("on", x === b));
-      syncModeUi();
-      pushContext();
-    };
-  });
   ["board", "klass", "subject", "chapter"].forEach((id) => {
     $(id).addEventListener("change", pushContext);
   });
@@ -159,11 +166,45 @@
       const host = $("chatList");
       host.innerHTML = "";
       (data.chats || []).forEach((c) => {
+        const wrap = document.createElement("div");
+        wrap.className = "c2-item-wrap";
+
         const b = document.createElement("button");
         b.className = "c2-item" + (c.id === chatId ? " on" : "");
         b.textContent = c.title || "New chat";
+        b.title = c.title || "";
         b.onclick = () => openChat(c.id);
-        host.appendChild(b);
+
+        const tools = document.createElement("span");
+        tools.className = "c2-tools";
+        tools.innerHTML = '<button data-t="rename" title="Rename">✏️</button><button data-t="del" title="Delete">🗑️</button>';
+
+        tools.querySelector('[data-t="rename"]').onclick = async (e) => {
+          e.stopPropagation();
+          const title = prompt("Rename chat", c.title || "New chat");
+          if (!title) return;
+          try {
+            await UI.api("/chat2/" + c.id + "/retitle", { method: "POST", body: JSON.stringify({ title }) });
+            loadList($("search").value.trim());
+          } catch { UI.toast("Could not rename"); }
+        };
+
+        tools.querySelector('[data-t="del"]').onclick = async (e) => {
+          e.stopPropagation();
+          if (!confirm("Delete this chat?")) return;
+          try {
+            await fetch("/api/chat2/" + c.id, { method: "DELETE", credentials: "same-origin" });
+            if (c.id === chatId) {
+              chatId = null;
+              msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask your first question.</p></div>';
+            }
+            loadList($("search").value.trim());
+          } catch { UI.toast("Could not delete"); }
+        };
+
+        wrap.appendChild(b);
+        wrap.appendChild(tools);
+        host.appendChild(wrap);
       });
       if (!(data.chats || []).length) host.innerHTML = '<div class="section-sub" style="font-size:12px;padding:6px">No chats yet.</div>';
     } catch {}
@@ -185,7 +226,10 @@
       $("subject").value = context.subject; $("chapter").value = context.chapter;
       syncModeUi();
       msgs.innerHTML = "";
-      (data.messages || []).forEach((m) => addMessage(m.role, m.content, { id: m.id }));
+      (data.messages || []).forEach((m) => {
+        const mm = metaOf(m.meta);
+        addMessage(m.role, m.content, { id: m.id, image: mm.image, model: mm.image ? "MiMo V2.6 Flash" : null });
+      });
       if (!(data.messages || []).length) msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask your first question.</p></div>';
       loadList($("search").value.trim());
       scroll();
@@ -425,6 +469,7 @@
     let full = "";
     let bubble = null;
     let row = null;
+    let handled = false;
 
     try {
       const res = await fetch("/api/chat2/" + chatId + "/message", {
@@ -439,7 +484,19 @@
       if (!res.ok || !ctype.includes("text/event-stream")) {
         const data = await res.json().catch(() => ({}));
         t.remove();
-        addMessage("assistant", data.reply || data.error || "No answer.");
+        handled = true;
+        const replyText = data.reply || data.error || "No answer.";
+        addMessage("assistant", replyText, { model: data.image ? "MiMo V2.6 Flash" : null });
+        if (data.image) {
+          const last = msgs.querySelector(".msg-row.bot:last-of-type .bubble");
+          if (last) {
+            const im = document.createElement("img");
+            im.className = "attach";
+            im.src = "/api/media/" + data.image;
+            im.alt = "attachment";
+            last.appendChild(im);
+          }
+        }
         if (data.wall && UI.wallBreak) UI.wallBreak();
         loadList();
         return;
@@ -513,7 +570,7 @@
       sendBtn.textContent = "Send";
       sendBtn.classList.remove("stop");
       if (t.isConnected) t.remove();
-      if (!row && !full) addMessage("assistant", "No answer came back. Try again.");
+      if (!row && !full && !handled) addMessage("assistant", "No answer came back. Try again.");
     }
   }
 

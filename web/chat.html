@@ -23,6 +23,14 @@
     .c2-item { text-align: left; border: 0; background: transparent; padding: 9px 10px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 13px; color: #41506a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .c2-item:hover { background: #f2f6fd; }
     .c2-item.on { background: #eaf1ff; color: #1d4f8c; font-weight: 600; }
+    .c2-item-wrap { position: relative; display: flex; align-items: center; }
+    .c2-item-wrap .c2-item { flex: 1; padding-right: 52px; }
+    .c2-tools { display: none; position: absolute; right: 4px; gap: 2px; }
+    .c2-item-wrap:hover .c2-tools { display: inline-flex; }
+    .c2-tools button { border: 0; background: #fff; border-radius: 6px; cursor: pointer; font-size: 11px; padding: 3px 5px; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    .c2-tools button:hover { background: #eef2f9; }
+    [data-theme="dark"] .c2-tools button { background: #1a2942; }
+    [data-theme="dark"] .c2-tools button:hover { background: #24344f; }
     .c2-main { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; height: calc(100vh - 96px); }
     .c2-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); background: #fbfcff; }
     .c2-bar select, .c2-bar input { padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; font: inherit; font-size: 12.5px; background: #fff; }
@@ -123,10 +131,6 @@
 
     <section class="c2-main">
       <div class="c2-bar">
-        <div class="mode" id="mode">
-          <button data-mode="study" class="on" type="button">Study</button>
-          <button data-mode="general" type="button">General</button>
-        </div>
         <select id="board"><option value="BIEK">BIEK</option><option value="ZUEB">ZUEB</option></select>
         <select id="klass"><option value="XI">Class XI</option><option value="XII">Class XII</option><option value="IX">Class IX</option><option value="X">Class X</option></select>
         <select id="subject">

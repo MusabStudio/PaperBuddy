@@ -80,6 +80,23 @@
       render();
     };
   });
+  $("cleanup").onclick = async () => {
+    if (!confirm("Delete all accounts ending in @example.com (test accounts)?")) return;
+    try {
+      const res = await fetch("/api/admin/cleanup", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-admin-key": key() },
+        body: "{}",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed");
+      alert("Removed " + data.removed + " test accounts");
+      load();
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+
   $("csv").onclick = () => {
     const head = "name,email,joined,last_login,attempts,answers,last_attempt,status\n";
     const body = (data.users || []).map((u) => [

@@ -488,6 +488,20 @@ async function handleApi(req, env, url) {
 
   /* ---------------- chat 2.0 ---------------- */
 
+  const mediaMatch = path.match(/^\/media\/([\w.-]+)$/);
+  if (mediaMatch && method === "GET") {
+    if (!env.MEDIA_URL) return bad("Media storage is not configured.", 503);
+    const up = await fetch(String(env.MEDIA_URL).replace(/\/$/, "") + "/i/" + mediaMatch[1]).catch(() => null);
+    if (!up || !up.ok) return bad("Not found", 404);
+    const body = await up.arrayBuffer();
+    return new Response(body, {
+      headers: {
+        "content-type": up.headers.get("content-type") || "image/jpeg",
+        "cache-control": "public, max-age=31536000, immutable",
+      },
+    });
+  }
+
   if (path === "/upload" && method === "POST") {
     const user = await currentUser(req, env);
     if (!user) return bad("Sign in to upload.", 401);
@@ -525,7 +539,7 @@ async function handleApi(req, env, url) {
     const now = Date.now();
     await env.DB.prepare(
       "INSERT INTO chats (id,user_id,title,mode,board,klass,subject,chapter,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
-    ).bind(id, user.id, "New chat", b.mode === "general" ? "general" : "study",
+    ).bind(id, user.id, "New chat", "general",
            b.board || "", b.klass || "", b.subject || "", b.chapter || "", now, now).run();
     return json({ id });
   }
@@ -547,7 +561,7 @@ async function handleApi(req, env, url) {
       .bind(c2[1], user.id).first();
     if (!chat) return bad("Chat not found", 404);
     const msgs = await env.DB.prepare(
-      "SELECT id,role,content,created_at FROM chat_messages WHERE chat_id = ? ORDER BY created_at"
+      "SELECT id,role,content,meta,created_at FROM chat_messages WHERE chat_id = ? ORDER BY created_at"
     ).bind(c2[1]).all();
     return json({ chat, messages: msgs.results || [] });
   }
@@ -579,7 +593,8 @@ async function handleApi(req, env, url) {
       if (!userText.trim()) return bad("Message is empty.");
       await env.DB.prepare(
         "INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)"
-      ).bind(crypto.randomUUID(), chatId, "user", userText, null, Date.now()).run();
+      ).bind(crypto.randomUUID(), chatId, "user", userText,
+             imageId ? JSON.stringify({ image: imageId }) : null, Date.now()).run();
     }
 
 
@@ -767,11 +782,25 @@ async function handleApi(req, env, url) {
     const b = await req.json().catch(() => ({}));
     await env.DB.prepare(
       "UPDATE chats SET mode = ?, board = ?, klass = ?, subject = ?, chapter = ?, updated_at = ? WHERE id = ? AND user_id = ?"
-    ).bind(b.mode === "general" ? "general" : "study", b.board || "", b.klass || "",
+    ).bind("general", b.board || "", b.klass || "",
            b.subject || "", b.chapter || "", Date.now(), c2c[1], user.id).run();
     return json({ ok: true });
   }
 
+
+  if (c2 && method === "DELETE") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in.", 401);
+    const owns = await env.DB.prepare("SELECT id FROM chats WHERE id = ? AND user_id = ?")
+      .bind(c2[1], user.id).first();
+    if (!owns) return bad("Chat not found", 404);
+    await env.DB.prepare(
+      "DELETE FROM message_feedback WHERE message_id IN (SELECT id FROM chat_messages WHERE chat_id = ?)"
+    ).bind(c2[1]).run();
+    await env.DB.prepare("DELETE FROM chat_messages WHERE chat_id = ?").bind(c2[1]).run();
+    await env.DB.prepare("DELETE FROM chats WHERE id = ?").bind(c2[1]).run();
+    return json({ ok: true });
+  }
 
   const c2s = path.match(/^\/chat2\/([\w-]+)\/save$/);
   if (c2s && method === "POST") {
@@ -823,6 +852,32 @@ async function handleApi(req, env, url) {
     return json({ chats: rows.results || [] });
   }
 
+
+  if (path === "/admin/cleanup" && method === "POST") {
+    const body = await req.json().catch(() => ({}));
+    const given = req.headers.get("x-admin-key") || body.key || "";
+    let allowed = false;
+    if (env.ADMIN_KEY_HASH) allowed = (await sha256hex(given)) === String(env.ADMIN_KEY_HASH).toLowerCase();
+    else if (env.ADMIN_KEY) allowed = given === env.ADMIN_KEY;
+    if (!allowed) return bad("Wrong admin key.", 401);
+
+    const ids = await env.DB.prepare("SELECT id FROM users WHERE email LIKE '%@example.com'").all();
+    const list = (ids.results || []).map((r) => r.id);
+    for (const id of list) {
+      await env.DB.prepare(
+        "DELETE FROM message_feedback WHERE user_id = ? OR message_id IN (SELECT m.id FROM chat_messages m JOIN chats c ON c.id = m.chat_id WHERE c.user_id = ?)"
+      ).bind(id, id).run();
+      await env.DB.prepare("DELETE FROM chat_messages WHERE chat_id IN (SELECT id FROM chats WHERE user_id = ?)").bind(id).run();
+      await env.DB.prepare("DELETE FROM chats WHERE user_id = ?").bind(id).run();
+      await env.DB.prepare("DELETE FROM attempts WHERE user_id = ?").bind(id).run();
+      await env.DB.prepare("DELETE FROM weak_topics WHERE user_id = ?").bind(id).run();
+      await env.DB.prepare("DELETE FROM class_members WHERE user_id = ?").bind(id).run();
+      await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id).run();
+      await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id).run();
+    }
+    return json({ ok: true, removed: list.length });
+  }
+
   if (path === "/admin/overview" && method === "POST") {
     const body = await req.json().catch(() => ({}));
     const given = req.headers.get("x-admin-key") || body.key || "";
@@ -835,7 +890,7 @@ async function handleApi(req, env, url) {
     if (!allowed) return bad("Wrong admin key.", 401);
 
     const users = await env.DB.prepare(
-      "SELECT id, name, email, created_at, last_login FROM users ORDER BY created_at DESC LIMIT 1000"
+      "SELECT id, name, email, created_at, last_login FROM users WHERE email NOT LIKE '%@example.com' ORDER BY created_at DESC LIMIT 1000"
     ).all();
     const attempts = await env.DB.prepare(
       "SELECT user_id, COUNT(*) AS c, MAX(created_at) AS last, SUM(answered) AS answered FROM attempts GROUP BY user_id"
