@@ -631,7 +631,7 @@ async function handleApi(req, env, url) {
           },
           body: JSON.stringify({
             model: visionModel,
-            max_tokens: 900,
+            max_tokens: 1500,
             temperature: 0.2,
             messages: [
               { role: "system", content: system },
@@ -704,7 +704,7 @@ async function handleApi(req, env, url) {
         model,
         messages: [{ role: "system", content: system }, ...prior],
         temperature: chat.mode === "general" ? 0.6 : 0.4,
-        max_tokens: chat.mode === "general" ? 600 : 1200,
+        max_tokens: 2400,
         stream: true,
       }),
     }).catch(() => null);
@@ -712,7 +712,7 @@ async function handleApi(req, env, url) {
     // fallback: no streaming
     if (!upstream || !upstream.ok || !upstream.body) {
       try {
-        const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: 1200, temperature: 0.4 });
+        const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: 2400, temperature: 0.4 });
         const id = crypto.randomUUID();
         const title = chat.title === "New chat" ? userText.slice(0, 48) : chat.title;
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")

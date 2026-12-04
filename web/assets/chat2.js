@@ -7,7 +7,7 @@
   let controller = null;
   let pendingImage = null;
   let previewUrl = null;
-  let context = { mode: "general", board: "BIEK", klass: "XI", subject: "Physics", chapter: "" };
+  let context = {};
 
   /* ---------- helpers ---------- */
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -128,34 +128,8 @@
   }
 
   /* ---------- context ---------- */
-  function readContext() {
-    const modeEl = document.querySelector("#mode button.on");
-    context = {
-      mode: modeEl ? modeEl.dataset.mode : "general",
-      board: $("board").value,
-      klass: $("klass").value,
-      subject: $("subject").value,
-      chapter: $("chapter").value.trim(),
-    };
-  }
-
-  async function pushContext() {
-    readContext();
-    if (!chatId) return;
-    try {
-      await UI.api("/chat2/" + chatId + "/context", { method: "POST", body: JSON.stringify(context) });
-    } catch {}
-  }
-
-  function syncModeUi() {
-    ["board", "klass", "subject", "chapter"].forEach((id) => {
-      const el = $(id);
-      if (el) { el.style.opacity = "1"; el.disabled = false; }
-    });
-  }
-  ["board", "klass", "subject", "chapter"].forEach((id) => {
-    $(id).addEventListener("change", pushContext);
-  });
+  function readContext() { context = {}; }
+  async function pushContext() {}
 
   /* ---------- chats ---------- */
   async function loadList(filter) {
@@ -242,17 +216,7 @@
     try {
       const data = await UI.api("/chat2/" + id);
       chatId = id;
-      context = {
-        mode: data.chat.mode || "study",
-        board: data.chat.board || "BIEK",
-        klass: data.chat.klass || "XI",
-        subject: data.chat.subject || "Physics",
-        chapter: data.chat.chapter || "",
-      };
-      document.querySelectorAll("#mode button").forEach((x) => x.classList.toggle("on", x.dataset.mode === context.mode));
-      $("board").value = context.board; $("klass").value = context.klass;
-      $("subject").value = context.subject; $("chapter").value = context.chapter;
-      syncModeUi();
+
       msgs.innerHTML = "";
       (data.messages || []).forEach((m) => {
         const mm = metaOf(m.meta);
@@ -482,7 +446,7 @@
     await ensureChat();
     let userRow = null;
     if (!regenerate) {
-      const attachSrc = image ? previewUrl : null;
+      const attachSrc = image ? "/api/media/" + image : null;
       userRow = addMessage("user", content || "📷 Image");
       if (attachSrc) {
         const img = document.createElement("img");
@@ -524,16 +488,6 @@
         handled = true;
         const replyText = data.reply || data.error || "No answer.";
         addMessage("assistant", replyText, { model: data.image ? "MiMo V2.6 Flash" : null });
-        if (data.image) {
-          const last = msgs.querySelector(".msg-row.bot:last-of-type .bubble");
-          if (last) {
-            const im = document.createElement("img");
-            im.className = "attach";
-            im.src = "/api/media/" + data.image;
-            im.alt = "attachment";
-            last.appendChild(im);
-          }
-        }
         if (data.wall && UI.wallBreak) UI.wallBreak();
         loadList();
         return;
@@ -653,6 +607,5 @@
     } catch { return; }
     await loadList();
     loadModels();
-    syncModeUi();
   })();
 })();
