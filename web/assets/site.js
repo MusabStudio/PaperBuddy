@@ -165,8 +165,63 @@
       localStorage.setItem("pb_theme", next);
       btn.textContent = next === "dark" ? "☀" : "☾";
     };
-    const host = document.querySelector(".topbar nav") || document.querySelector(".topbar");
+    const topbar = document.querySelector(".topbar");
+    let actions = topbar ? topbar.querySelector(".topbar-actions") : null;
+    if (topbar && !actions) {
+      actions = el("div", "topbar-actions");
+      topbar.appendChild(actions);
+    }
+    const slot = document.getElementById("auth-slot");
+    if (actions && slot && slot.parentElement !== actions) actions.appendChild(slot);
+    const host = actions || document.querySelector(".topbar nav") || topbar;
     if (host && !host.querySelector(".theme-btn")) host.appendChild(btn);
+  }
+
+  function mobileNav() {
+    const topbar = document.querySelector(".topbar");
+    const nav = topbar && topbar.querySelector("nav");
+    if (!topbar || !nav) return;
+    if (nav.querySelectorAll("a").length <= 4) return;
+    if (topbar.querySelector(".nav-toggle")) return;
+
+    topbar.classList.add("has-menu");
+    const actions = topbar.querySelector(".topbar-actions") || topbar;
+
+    const btn = el("button", "nav-toggle");
+    btn.type = "button";
+    btn.setAttribute("aria-label", "Open menu");
+    btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = "<span></span><span></span><span></span>";
+    actions.appendChild(btn);
+
+    const back = el("div", "nav-backdrop");
+    back.id = "navBackdrop";
+    document.body.appendChild(back);
+
+    const syncHeight = () => {
+      document.documentElement.style.setProperty("--topbar-h", Math.round(topbar.getBoundingClientRect().height) + "px");
+    };
+    syncHeight();
+
+    const set = (open) => {
+      nav.classList.toggle("open", open);
+      back.classList.toggle("on", open);
+      document.body.classList.toggle("nav-open", open);
+      btn.classList.toggle("is-open", open);
+      btn.setAttribute("aria-expanded", String(open));
+      btn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    };
+
+    btn.onclick = () => set(!nav.classList.contains("open"));
+    back.onclick = () => set(false);
+    nav.addEventListener("click", (e) => { if (e.target.closest("a")) set(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") set(false); });
+    window.addEventListener("resize", () => {
+      syncHeight();
+      if (window.innerWidth > 900) set(false);
+    });
+    window.addEventListener("load", syncHeight);
+    setTimeout(syncHeight, 700);
   }
 
   function welcomeCard() {
@@ -241,6 +296,7 @@
     reveal();
     scrollUi();
     theme();
+    mobileNav();
     welcomeCard();
 
     // copying text from papers/gallery needs an account

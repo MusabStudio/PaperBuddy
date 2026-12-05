@@ -27,6 +27,29 @@
     .tag.never { background: #fdecec; color: #a11; }
     .gate { max-width: 420px; margin: 60px auto; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
     .table-wrap { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 6px; overflow-x: auto; }
+
+    @media (max-width: 720px) {
+      .table-wrap { background: transparent; border: 0; padding: 0; overflow: visible; }
+      .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; width: 100%; }
+      .admin-table thead { display: none; }
+      .admin-table tr {
+        background: #fff; border: 1px solid var(--line); border-radius: 14px;
+        padding: 8px 12px; margin-bottom: 10px;
+      }
+      .admin-table td {
+        display: flex; justify-content: space-between; gap: 14px;
+        padding: 6px 0; border: 0; text-align: right; font-size: 13px;
+      }
+      .admin-table td::before {
+        content: attr(data-label); font-weight: 600; color: var(--muted);
+        text-align: left; flex: 0 0 auto;
+      }
+      .admin-table td:first-child { font-weight: 700; color: var(--navy); font-size: 15px; }
+      .admin-table tr:hover td { background: transparent; }
+      .admin-table td[colspan] { display: block; text-align: center; }
+      .admin-table td[colspan]::before { content: ""; }
+      [data-theme="dark"] .admin-table tr { background: #152238; border-color: #24344f; }
+    }
   </style>
 </head>
 <body>

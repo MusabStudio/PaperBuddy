@@ -804,3 +804,170 @@ body, .topbar, .c2-side, .c2-main, .c2-msgs, .bubble, .btn, .panel, .card, foote
     background: #0f2a4a; box-shadow: -8px 0 12px rgba(11,37,69,.55);
   }
 }
+
+
+/* ============================================================
+   MOBILE / TABLET RESPONSIVE PASS
+   Fixed header actions + slide-down nav menu, compact overlays,
+   swipeable filter strips and larger footer tap targets.
+   ============================================================ */
+
+.topbar-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; margin-left: 4px; }
+.nav-toggle { display: none; }
+.nav-backdrop { display: none; }
+
+@media (max-width: 900px) {
+  .topbar {
+    flex-direction: row; align-items: center; gap: 8px;
+    padding: 8px 10px; background: #0b2545; backdrop-filter: none;
+  }
+  [data-theme="dark"] .topbar { background: #0f1a2b; }
+  .topbar .brand { flex: 0 1 auto; min-width: 0; gap: 8px; }
+  .topbar .logo { width: 38px; height: 38px; font-size: 19px; border-radius: 11px; }
+  .brand-title { font-size: 15px; }
+  .brand-sub { display: none; }
+  .topbar-actions { margin-left: auto; gap: 4px; }
+  .theme-btn { width: 36px; height: 36px; margin-left: 0; flex: 0 0 auto; }
+  #auth-slot { display: flex; align-items: center; flex: 0 0 auto; }
+  #auth-slot .btn-small { padding: 9px 11px; white-space: nowrap; }
+
+  .topbar.has-menu nav {
+    display: none; position: fixed;
+    top: var(--topbar-h, 56px); left: 0; right: 0;
+    flex-direction: column; flex-wrap: nowrap; align-items: stretch;
+    gap: 3px; min-width: 0;
+    max-height: calc(100dvh - var(--topbar-h, 56px));
+    padding: 10px 12px calc(18px + env(safe-area-inset-bottom, 0px));
+    overflow-x: hidden; overflow-y: auto;
+    background: #0b2545;
+    border-top: 1px solid rgba(255,255,255,.14);
+    box-shadow: 0 24px 60px rgba(0,0,0,.45);
+    z-index: 45; -webkit-overflow-scrolling: touch;
+  }
+  [data-theme="dark"] .topbar.has-menu nav { background: #0f1a2b; }
+  .topbar.has-menu nav.open { display: flex; }
+  .topbar.has-menu nav a {
+    display: flex; align-items: center; width: 100%; flex: 0 0 auto;
+    text-align: left; padding: 12px 14px; border-radius: 10px;
+    font-size: 15px; line-height: 1.2;
+  }
+  .topbar.has-menu nav a.active { background: rgba(255,255,255,.16); font-weight: 700; }
+  .topbar.has-menu nav a.wa-link { justify-content: center; margin-top: 8px; }
+  .topbar.has-menu nav .gh-btn { justify-content: center; margin-top: 2px; padding: 9px 12px; }
+  .topbar.has-menu nav .gh-btn .gh-label { display: inline; }
+  .topbar nav .theme-btn { position: static; box-shadow: none; }
+
+  .nav-toggle {
+    display: inline-grid; place-content: center; gap: 4px;
+    width: 40px; height: 40px; padding: 0; flex: 0 0 auto;
+    border: 1px solid rgba(255,255,255,.25);
+    background: rgba(255,255,255,.08);
+    border-radius: 10px; cursor: pointer;
+  }
+  .nav-toggle span {
+    display: block; width: 18px; height: 2px; border-radius: 2px;
+    background: #fff; transition: transform .2s, opacity .2s;
+  }
+  .nav-toggle.is-open span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+  .nav-toggle.is-open span:nth-child(2) { opacity: 0; }
+  .nav-toggle.is-open span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
+  .nav-backdrop.on {
+    display: block; position: fixed;
+    inset: var(--topbar-h, 56px) 0 0;
+    background: rgba(5,15,30,.55); z-index: 19;
+  }
+  body.nav-open { overflow: hidden; }
+  body.nav-open .topbar { z-index: 60; }
+  body.nav-open .welcome-card,
+  body.nav-open .ai-fab,
+  body.nav-open #toTop { opacity: 0; pointer-events: none; }
+}
+
+/* filter / part strips: one swipeable row instead of wrapping */
+@media (max-width: 720px) {
+  .tabs {
+    flex-wrap: nowrap; justify-content: flex-start;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button {
+    flex: 0 0 auto; white-space: nowrap;
+    padding-left: 12px; padding-right: 12px;
+  }
+
+  /* compact welcome card so it stops covering the page */
+  .welcome-card {
+    left: 10px; right: 10px; bottom: 72px; width: auto;
+    padding: 11px 13px 11px; border-radius: 14px;
+  }
+  .welcome-card strong { font-size: 15px; line-height: 1.25; padding-right: 30px; }
+  .welcome-card p { font-size: 11.5px; margin: 1px 0 7px; line-height: 1.4; }
+  .wc-kicker { display: none; }
+  .welcome-card .btn-small { padding: 7px 12px; font-size: 12.5px; }
+  .wc-close { width: 36px; height: 36px; top: 6px; right: 6px; }
+
+  /* footer links become easy-to-tap pills */
+  footer .social { display: inline-block; margin: 3px 2px; }
+  footer .social + .social { margin-top: 3px; }
+  footer .social a {
+    display: inline-block; padding: 8px 12px; border-radius: 999px;
+    background: #f4f7fd; border: 1px solid #e6ecf7;
+    text-decoration: none; font-size: 13px; line-height: 1.2;
+  }
+  [data-theme="dark"] footer .social a { background: #17263d; border-color: #2a3d5c; }
+  footer { padding-left: 12px; padding-right: 12px; }
+}
+
+@media (max-width: 380px) {
+  .brand-title { font-size: 14px; }
+  .theme-btn { width: 34px; height: 34px; }
+  .nav-toggle { width: 38px; height: 38px; }
+  #auth-slot .btn-small { padding: 8px 9px; font-size: 12px; }
+}
+
+/* footer pills at tablet width */
+
+
+@media (max-width: 900px) {
+  footer .social { display: inline-block; margin: 3px 2px; }
+  footer .social + .social { margin-top: 3px; }
+  footer .social a {
+    display: inline-block; padding: 8px 12px; border-radius: 999px;
+    background: #f4f7fd; border: 1px solid #e6ecf7;
+    text-decoration: none; font-size: 13px; line-height: 1.2;
+  }
+  [data-theme="dark"] footer .social a { background: #17263d; border-color: #2a3d5c; }
+}
+
+
+/* gallery projection fix: the 3D translateZ pushed covers over the heading on phones */
+@media (max-width: 900px), (hover: none), (pointer: coarse) {
+  .gallery { perspective: none; }
+  .photo3d, .photo3d img, .photo3d .label { transform: none !important; }
+}
+
+
+/* dark-mode gaps found on the mobile pass */
+[data-theme="dark"] .board-pill,
+[data-theme="dark"] .board-card {
+  background: #152238; border-color: #24344f; color: #e6eefc; box-shadow: none;
+}
+[data-theme="dark"] .board-pill small { color: #9fb0c8; }
+[data-theme="dark"] .board-pill.on {
+  background: linear-gradient(135deg, #1b2b45, #2a2413);
+  border-color: #ffb703; color: #fff;
+}
+[data-theme="dark"] .tabs button.on { color: #0b2545; }
+[data-theme="dark"] .welcome-card strong { color: #e9f0fb; }
+[data-theme="dark"] .welcome-card p { color: #9fb0c8; }
+[data-theme="dark"] .welcome-card .wc-close {
+  background: #1a2942; border-color: #2a3d5c; color: #c7d6ec;
+}
+
+
+/* long emails and values wrap instead of clipping */
+#p-email { overflow-wrap: anywhere; word-break: break-word; }
+.welcome-card p { overflow-wrap: anywhere; }
+.admin-table td { overflow-wrap: anywhere; }

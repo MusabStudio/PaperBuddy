@@ -198,7 +198,7 @@
             await fetch("/api/chat2/" + c.id, { method: "DELETE", credentials: "same-origin" });
             if (c.id === chatId) {
               chatId = null;
-              msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask your first question.</p></div>';
+              msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask anything — or start with:</p></div>';
             }
             loadList($("search").value.trim());
           } catch { UI.toast("Could not delete"); }
@@ -222,7 +222,7 @@
         const mm = metaOf(m.meta);
         addMessage(m.role, m.content, { id: m.id, image: mm.image, model: mm.image ? "MiMo V2.6 Flash" : null });
       });
-      if (!(data.messages || []).length) msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask your first question.</p></div>';
+      if (!(data.messages || []).length) msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask anything — or start with:</p></div>';
       loadList($("search").value.trim());
       closeDrawer();
       scroll();
@@ -245,7 +245,7 @@
     clearAttachment();
     $("input").value = "";
     $("input").style.height = "44px";
-    msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Pick a board and subject, then ask anything.</p>' +
+    msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask anything — or start with:</p>' +
       '<div class="c2-quick">' +
       '<button data-action="explain">Explain this concept</button>' +
       '<button data-action="steps">Solve step by step</button>' +
@@ -265,6 +265,8 @@
     $("sideBackdrop").classList.toggle("on", open);
   };
   $("sideBackdrop").onclick = closeDrawer;
+  const closeSideBtn = $("closeSide");
+  if (closeSideBtn) closeSideBtn.onclick = closeDrawer;
   $("search").addEventListener("input", (e) => loadList(e.target.value.trim()));
 
 

@@ -51,14 +51,14 @@
       const tag = u.attempts === 0 ? "never" : (u.status === "active" ? "active" : "inactive");
       const label = u.attempts === 0 ? "never practised" : u.status;
       return `<tr>
-        <td>${esc(u.name)}</td>
-        <td>${esc(u.email)}</td>
-        <td>${fmt(u.joined)}</td>
-        <td>${fmt(u.lastLogin)}</td>
-        <td>${u.attempts}</td>
-        <td>${u.answers}</td>
-        <td>${fmt(u.lastAttempt)}</td>
-        <td><span class="tag ${tag}">${label}</span></td>
+        <td data-label="Name">${esc(u.name)}</td>
+        <td data-label="Email">${esc(u.email)}</td>
+        <td data-label="Joined">${fmt(u.joined)}</td>
+        <td data-label="Last login">${fmt(u.lastLogin)}</td>
+        <td data-label="Attempts">${u.attempts}</td>
+        <td data-label="Answers">${u.answers}</td>
+        <td data-label="Last attempt">${fmt(u.lastAttempt)}</td>
+        <td data-label="Status"><span class="tag ${tag}">${label}</span></td>
       </tr>`;
     }).join("") : `<tr><td colspan="8" style="text-align:center;color:#889;padding:20px">No users match.</td></tr>`;
   }
