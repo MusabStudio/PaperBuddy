@@ -760,3 +760,20 @@ html[data-theme="dark"] { background: #0d1524; }
 body, .topbar, .c2-side, .c2-main, .c2-msgs, .bubble, .btn, .panel, .card, footer {
   transition: background-color .18s ease, border-color .18s ease, color .18s ease;
 }
+
+
+/* dark controls: arrows, rings, native selects */
+[data-theme="dark"] #toTop {
+  background: #17263d; color: #e6eefc; border-color: #2a3d5c;
+  box-shadow: 0 10px 24px rgba(0,0,0,.45);
+}
+[data-theme="dark"] #toTop:hover { background: #1e3251; border-color: #3b527a; }
+[data-theme="dark"] .ring {
+  background:
+    radial-gradient(closest-side, #152238 78%, transparent 79% 100%),
+    conic-gradient(from -90deg, var(--gold) calc(var(--p) * 1%), #24344f 0);
+}
+[data-theme="dark"] .ring span { color: #e9f0fb; }
+[data-theme="dark"] select { color-scheme: dark; }
+[data-theme="dark"] .btn-small { color: inherit; }
+[data-theme="dark"] .c2-item-row:hover { background: #17263d; }
