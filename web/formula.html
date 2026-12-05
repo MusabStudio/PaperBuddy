@@ -12,15 +12,99 @@
   <link rel="stylesheet" href="assets/widget.css">
   <link rel="stylesheet" href="assets/premium.css">
   <link rel="stylesheet" href="assets/glass.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+
   <style>
-    .f-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr)); gap:14px; }
-    .f-card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px; }
-    .f-card h4 { margin:0 0 8px; font-family:"Baloo 2",sans-serif; color:var(--navy); font-size:16px; }
-    .f-row { display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px dashed #eef2f9; font-size:13.5px; }
-    .f-row:last-child { border-bottom:0; }
-    .f-row code { font-family: ui-monospace, monospace; color:#1d4f8c; }
-    [data-theme="dark"] .f-card { background:#152238; border-color:#24344f; }
-    [data-theme="dark"] .f-row { border-color:#24344f; }
+    .f-tools {
+      position: sticky; top: 66px; z-index: 9;
+      display: grid; gap: 10px;
+      background: rgba(255,255,255,.93);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 10px 30px rgba(11,37,69,.08);
+      backdrop-filter: blur(10px);
+    }
+    .f-tools input[type="search"] {
+      width: 100%; padding: 11px 15px; border: 1px solid var(--line);
+      border-radius: 12px; font: inherit; background: #fff; color: inherit;
+    }
+    .f-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .f-chip {
+      border: 1px solid var(--line); background: #fff; color: #41506a;
+      border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12.5px;
+      cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+    }
+    .f-chip b { font-weight: 700; opacity: .65; margin-left: 3px; }
+    .f-chip:hover { border-color: var(--gold); }
+    .f-chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .f-chip.on b { opacity: .85; }
+    .f-tool-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; font-size: 12.5px; color: var(--muted);
+    }
+    .f-subject { margin-top: 30px; }
+    .f-subject-head {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      border-left: 4px solid var(--gold); padding-left: 12px;
+    }
+    .f-emoji { font-size: 24px; line-height: 1; }
+    .f-subject-head h2 { margin: 0; font-size: 26px; }
+    .f-badge {
+      font-size: 11.5px; background: #eef4ff; color: #1d4f8c;
+      border-radius: 999px; padding: 3px 9px; font-weight: 600;
+    }
+    .f-blurb { margin: 4px 0 14px 16px; font-size: 13px; color: var(--muted); }
+    .f-topics {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(335px, 1fr));
+      gap: 14px; align-items: start;
+    }
+    .f-card {
+      background: #fff; border: 1px solid var(--line); border-radius: 16px;
+      padding: 14px 16px; box-shadow: 0 4px 16px rgba(11,37,69,.05);
+    }
+    .f-card h3 {
+      margin: 0 0 6px; font-family: "Baloo 2", sans-serif;
+      color: var(--navy); font-size: 16.5px;
+    }
+    .f-row {
+      display: grid; grid-template-columns: minmax(88px, 40%) 1fr;
+      gap: 6px 10px; padding: 7px 0; border-bottom: 1px dashed #eef2f9;
+      align-items: center;
+    }
+    .f-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .f-label { font-size: 12.5px; color: #4a5768; line-height: 1.35; }
+    .f-math {
+      min-width: 0; overflow-x: auto; overflow-y: hidden;
+      text-align: right; font-size: 13.5px; line-height: 1.5;
+      scrollbar-width: thin;
+    }
+    .f-note { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+    .f-math .katex { color: inherit; font-size: 1.02em; }
+    [data-theme="dark"] .f-tools { background: rgba(16,26,43,.93); border-color: #24344f; }
+    [data-theme="dark"] .f-tools input[type="search"] {
+      background: #0f1a2b; color: #e6eefc; border-color: #24344f;
+    }
+    [data-theme="dark"] .f-chip { background: #152238; border-color: #24344f; color: #c7d6ec; }
+    [data-theme="dark"] .f-chip.on { background: #ffb703; border-color: #ffb703; color: #0b2545; }
+    [data-theme="dark"] .f-badge { background: #17263d; color: #9dc0f0; }
+    [data-theme="dark"] .f-card { background: #152238; border-color: #24344f; box-shadow: none; }
+    [data-theme="dark"] .f-row { border-color: #24344f; }
+    [data-theme="dark"] .f-label { color: #9fb0c8; }
+    @media (max-width: 720px) {
+      .f-tools { position: static; }
+      .f-topics { grid-template-columns: 1fr; }
+      .f-row { grid-template-columns: 1fr; }
+      .f-math { text-align: left; }
+      .f-subject-head h2 { font-size: 22px; }
+    }
+    @media print {
+      .topbar, footer, .f-tools, #toTop, .ai-fab, .ai-panel { display: none !important; }
+      main { padding: 0 !important; }
+      .f-subject { break-before: page; margin-top: 0; }
+      .f-topics { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .f-card { box-shadow: none; border-color: #ddd; break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
@@ -43,16 +127,30 @@
 
   <section class="hero small">
     <div class="hero-inner">
-      <p class="eyebrow">Quick revision</p>
+      <p class="eyebrow">Quick revision · KaTeX typeset</p>
       <h1>Formula <span class="hl">sheet</span></h1>
-      <p class="lead">The formulas that actually come up in papers.</p>
+      <p class="lead" id="fStat">Every formula you need, from Class IX to XII.</p>
     </div>
   </section>
 
   <main>
-    <section class="section" style="padding-top:10px">
-      <div class="f-grid" id="grid"></div>
-      <p class="section-sub" style="margin-top:18px">Print this page (Ctrl+P) and keep it in your register.</p>
+    <section class="section" style="padding-top:14px">
+      <div class="f-tools">
+        <input id="fSearch" type="search" placeholder="Search a formula, topic or symbol — e.g. lens, momentum, pH, integral" autocomplete="off">
+        <div class="f-chips" id="fChips"></div>
+        <div class="f-tool-foot">
+          <span id="fCount"></span>
+          <button class="btn btn-small" id="fPrint" type="button">Print / save PDF</button>
+        </div>
+      </div>
+
+      <div id="grid"></div>
+      <p class="section-sub" id="fEmpty" hidden>No formula matches that search.</p>
+      <p class="section-sub" style="margin-top:22px">
+        Tip: press Ctrl+P (or use the Print button) to keep a copy in your register.
+        Formulas are rendered with KaTeX — the same maths engine used by PaperBuddy AI — so fractions,
+        roots, powers, Greek letters and chemistry equations show properly.
+      </p>
     </section>
   </main>
 
@@ -65,70 +163,10 @@
   <p class="social"><a href="https://www.instagram.com/musabhussainoffical/" target="_blank" rel="noopener">Instagram</a></p>
   </footer>
 
-  <script>
-    const DATA = [
-      { s: "Physics", rows: [
-        ["Velocity", "v = d / t"],
-        ["Acceleration", "a = (v − u) / t"],
-        ["Newton's 2nd law", "F = m a"],
-        ["Momentum", "p = m v"],
-        ["Work", "W = F d cos θ"],
-        ["Power", "P = W / t"],
-        ["Kinetic energy", "K = ½ m v²"],
-        ["Potential energy", "U = m g h"],
-        ["Ohm's law", "V = I R"],
-        ["Electric power", "P = V I = I² R"],
-        ["Coulomb force", "F = k q₁ q₂ / r²"],
-        ["Capacitance", "C = Q / V"],
-        ["Wave speed", "v = f λ"],
-        ["Lens formula", "1/f = 1/v − 1/u"],
-        ["Photoelectric", "hf = φ + K(max)"],
-        ["Half-life", "T½ = 0.693 / λ"],
-        ["De Broglie", "λ = h / m v"],
-        ["Carnot efficiency", "η = 1 − T₂/T₁"]
-      ]},
-      { s: "Chemistry", rows: [
-        ["Moles", "n = m / M"],
-        ["Molarity", "M = n / V(L)"],
-        ["Ideal gas", "P V = n R T"],
-        ["pH", "pH = −log[H⁺]"],
-        ["Dilution", "M₁V₁ = M₂V₂"],
-        ["Percent yield", "(actual / theoretical) × 100"],
-        ["Heat", "q = m c ΔT"],
-        ["Density", "ρ = m / V"],
-        ["Avogadro", "1 mol = 6.022 × 10²³"]
-      ]},
-      { s: "Mathematics", rows: [
-        ["Quadratic", "x = (−b ± √(b² − 4ac)) / 2a"],
-        ["Slope", "m = (y₂ − y₁) / (x₂ − x₁)"],
-        ["Distance", "d = √((x₂−x₁)² + (y₂−y₁)²)"],
-        ["Circle", "(x−h)² + (y−k)² = r²"],
-        ["Derivative", "d/dx (xⁿ) = n xⁿ⁻¹"],
-        ["Product rule", "(uv)′ = u′v + uv′"],
-        ["Quotient rule", "(u/v)′ = (u′v − uv′) / v²"],
-        ["Chain rule", "d/dx f(g(x)) = f′(g(x)) g′(x)"],
-        ["Integral", "∫ xⁿ dx = xⁿ⁺¹/(n+1) + C"],
-        ["Sin/Cos", "sin²θ + cos²θ = 1"],
-        ["Area of triangle", "½ |x₁(y₂−y₃) + x₂(y₃−y₁) + x₃(y₁−y₂)|"]
-      ]},
-      { s: "Biology", rows: [
-        ["Photosynthesis", "6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂"],
-        ["Respiration", "C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + ATP"],
-        ["Magnification", "M = image size / actual size"],
-        ["Surface area : volume", "SA / V"],
-        ["Cardiac output", "CO = heart rate × stroke volume"]
-      ]}
-    ];
-
-    const grid = document.getElementById("grid");
-    DATA.forEach((block) => {
-      const card = document.createElement("div");
-      card.className = "f-card";
-      card.innerHTML = "<h4>" + block.s + "</h4>" +
-        block.rows.map(([k, v]) => `<div class="f-row"><span>${k}</span><code>${v}</code></div>`).join("");
-      grid.appendChild(card);
-    });
-  </script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/mhchem.min.js"></script>
+  <script src="assets/formula-data.js"></script>
+  <script src="assets/formula-page.js"></script>
   <script src="assets/site.js" defer></script>
 </body>
 </html>

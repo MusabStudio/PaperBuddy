@@ -12,15 +12,92 @@
   <link rel="stylesheet" href="assets/widget.css">
   <link rel="stylesheet" href="assets/premium.css">
   <link rel="stylesheet" href="assets/glass.css">
+
   <style>
-    .g-list { display:grid; gap:8px; }
-    .g-item { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
-    .g-item strong { color:var(--navy); font-size:14.5px; }
-    .g-item .ur { display:block; font-size:15px; color:#2b4a72; margin-top:2px; text-align:right; }
-    .g-item p { margin:4px 0 0; font-size:13px; color:var(--muted); }
-    [data-theme="dark"] .g-item { background:#152238; border-color:#24344f; }
-    [data-theme="dark"] .g-item strong { color:#e9f0fb; }
-    [data-theme="dark"] .g-item .ur { color:#9dc0f0; }
+    .g-tools {
+      display: grid; gap: 10px;
+      background: rgba(255,255,255,.93);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 10px 30px rgba(11,37,69,.08);
+      backdrop-filter: blur(10px);
+      margin-bottom: 18px;
+    }
+    .g-tools input[type="search"] {
+      width: 100%; padding: 11px 15px; border: 1px solid var(--line);
+      border-radius: 12px; font: inherit; background: #fff; color: inherit;
+    }
+    .g-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .g-chip {
+      border: 1px solid var(--line); background: #fff; color: #41506a;
+      border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12.5px;
+      cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+    }
+    .g-chip b { font-weight: 700; opacity: .65; margin-left: 3px; }
+    .g-chip:hover { border-color: var(--gold); }
+    .g-chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .g-chip.on b { opacity: .85; }
+    .g-tool-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; font-size: 12.5px; color: var(--muted);
+    }
+    .g-group { margin-top: 30px; }
+    .g-group:first-child { margin-top: 0; }
+    .g-group-head {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      border-left: 4px solid var(--gold); padding-left: 12px; margin-bottom: 14px;
+    }
+    .g-group-head h2 { margin: 0; font-size: 26px; }
+    .g-badge {
+      font-size: 11.5px; background: #eef4ff; color: #1d4f8c;
+      border-radius: 999px; padding: 3px 9px; font-weight: 600;
+    }
+    .g-items {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      gap: 10px; align-items: start;
+    }
+    .g-item {
+      background: #fff; border: 1px solid var(--line); border-radius: 14px;
+      padding: 14px 16px; box-shadow: 0 4px 14px rgba(11,37,69,.04);
+    }
+    .g-top {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+    }
+    .g-item h3 {
+      margin: 0; font-family: "Baloo 2", sans-serif; color: var(--navy);
+      font-size: 16.5px; line-height: 1.25;
+    }
+    .g-item .ur { font-size: 15px; color: #2b4a72; text-align: right; }
+    .g-item p { margin: 7px 0 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+    .g-sub {
+      display: inline-block; margin-top: 9px; font-size: 10.5px; font-weight: 600;
+      letter-spacing: .3px; text-transform: uppercase; color: #6b7a90;
+      background: #f4f7fd; border-radius: 999px; padding: 2px 8px;
+    }
+    [data-theme="dark"] .g-tools { background: rgba(16,26,43,.93); border-color: #24344f; }
+    [data-theme="dark"] .g-tools input[type="search"] {
+      background: #0f1a2b; color: #e6eefc; border-color: #24344f;
+    }
+    [data-theme="dark"] .g-chip { background: #152238; border-color: #24344f; color: #c7d6ec; }
+    [data-theme="dark"] .g-chip.on { background: #ffb703; border-color: #ffb703; color: #0b2545; }
+    [data-theme="dark"] .g-badge { background: #17263d; color: #9dc0f0; }
+    [data-theme="dark"] .g-item { background: #152238; border-color: #24344f; box-shadow: none; }
+    [data-theme="dark"] .g-item h3 { color: #e9f0fb; }
+    [data-theme="dark"] .g-item .ur { color: #9dc0f0; }
+    [data-theme="dark"] .g-sub { background: #1a2942; color: #a9b8cd; }
+    @media (max-width: 720px) {
+      .g-items { grid-template-columns: 1fr; }
+      .g-group-head h2 { font-size: 22px; }
+    }
+    @media print {
+      .topbar, footer, .g-tools, #toTop, .ai-fab, .ai-panel { display: none !important; }
+      main { padding: 0 !important; }
+      .g-group { break-before: page; margin-top: 0; }
+      .g-items { grid-template-columns: 1fr 1fr; gap: 6px; }
+      .g-item { box-shadow: none; border-color: #ddd; break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
@@ -45,15 +122,27 @@
     <div class="hero-inner">
       <p class="eyebrow">English · اردو</p>
       <h1>Science <span class="hl">glossary</span></h1>
-      <p class="lead">Key terms in English with the Urdu word students actually use.</p>
-      <div class="search-wrap"><input id="q" type="search" placeholder="Search a term…" autocomplete="off"></div>
+      <p class="lead" id="gStat">Key terms in English with the Urdu word students actually use.</p>
     </div>
   </section>
 
   <main>
-    <section class="section" style="padding-top:10px">
+    <section class="section" style="padding-top:14px">
+      <div class="g-tools">
+        <input id="q" type="search" placeholder="Search a term, Urdu word or definition — e.g. osmosis, خامرہ, voltage" autocomplete="off">
+        <div class="g-chips" id="gChips"></div>
+        <div class="g-tool-foot">
+          <span id="gCount"></span>
+          <button class="btn btn-small" id="gPrint" type="button">Print / save PDF</button>
+        </div>
+      </div>
+
       <div class="g-list" id="list"></div>
-      <p class="section-sub" id="empty" hidden>No term matches.</p>
+      <p class="section-sub" id="empty" hidden>No term matches that search.</p>
+      <p class="section-sub" style="margin-top:22px">
+        Definitions follow the ZUEB and BIEK HSSC syllabus. Urdu terms are the words used in Pakistani
+        classrooms; where a term is usually spoken in English, the Urdu line gives the common form.
+      </p>
     </section>
   </main>
 
@@ -65,67 +154,8 @@
   <p class="social"><a href="https://www.instagram.com/musabhussainoffical/" target="_blank" rel="noopener">Instagram</a></p>
   </footer>
 
-  <script>
-    const TERMS = [
-      ["Osmosis", "اسموزس", "Water moving across a membrane from high to low water potential."],
-      ["Diffusion", "پھیلاؤ", "Particles spreading from high to low concentration."],
-      ["Enzyme", "خامرہ", "Protein catalyst that speeds up reactions."],
-      ["Photosynthesis", "ضیائی تالیف", "Plants making glucose from CO₂ and water using light."],
-      ["Respiration", "تنفس", "Release of energy from glucose inside cells."],
-      ["Homeostasis", "توازنِ اندرونی", "Keeping the internal environment stable."],
-      ["Mitosis", "عام انقسام", "Cell division producing two identical cells."],
-      ["Meiosis", "تقسیمِ تخفیفی", "Cell division producing gametes with half the chromosomes."],
-      ["Gene", "جین", "A DNA segment that codes for a protein."],
-      ["Allele", "ایلیل", "One of the alternative forms of a gene."],
-      ["Hormone", "ہارمون", "Chemical messenger carried in the blood."],
-      ["Neuron", "عصبی خلیہ", "Nerve cell that carries impulses."],
-      ["Artery", "شریان", "Blood vessel carrying blood away from the heart."],
-      ["Vein", "ورید", "Blood vessel carrying blood back to the heart."],
-      ["Nephron", "نیفرون", "The filtering unit of the kidney."],
-      ["Antibody", "مدافعتی جسم", "Protein made by the body to fight a specific antigen."],
-      ["Vaccine", "ٹیکہ", "Preparation that gives immunity without disease."],
-      ["Evolution", "ارتقاء", "Change in species over generations."],
-      ["Ecosystem", "ماحولیاتی نظام", "Living things and their environment interacting."],
-      ["Velocity", "سمتار رفتار", "Speed in a stated direction."],
-      ["Acceleration", "اسراع", "Rate of change of velocity."],
-      ["Momentum", "حرکتِ مقدار", "Mass multiplied by velocity."],
-      ["Inertia", "جمود", "Resistance to a change in motion."],
-      ["Frequency", "تعدد", "Number of waves passing a point per second."],
-      ["Wavelength", "طولِ موج", "Distance between two consecutive crests."],
-      ["Resistance", "مزاحمت", "Opposition to current in a circuit."],
-      ["Voltage", "وولٹیج", "Potential difference between two points."],
-      ["Mole", "مول", "6.022 × 10²³ particles of a substance."],
-      ["Molarity", "مولرٹی", "Moles of solute per litre of solution."],
-      ["Oxidation", "تحلیلِ برقیہ", "Loss of electrons."],
-      ["Reduction", "اختزال", "Gain of electrons."],
-      ["Catalyst", "عمل انگیز", "Speeds a reaction without being used up."],
-      ["Isotope", "ہم جا", "Same element, different number of neutrons."],
-      ["pH", "پی ایچ", "Measure of acidity, 0 to 14."],
-      ["Esterification", "ایشٹری کاری", "Acid plus alcohol forming an ester."],
-      ["Derivative", "مشتق", "Rate of change of a function."],
-      ["Integral", "تکامل", "Area under a curve; reverse of a derivative."],
-      ["Matrix", "میٹرکس", "Rectangular arrangement of numbers."],
-      ["Vector", "سمتیہ", "Quantity with magnitude and direction."]
-    ];
-
-    const list = document.getElementById("list");
-    function render(filter) {
-      const f = (filter || "").toLowerCase();
-      list.innerHTML = "";
-      let n = 0;
-      TERMS.forEach(([en, ur, def]) => {
-        if (f && !(en + " " + ur + " " + def).toLowerCase().includes(f)) return;
-        n++;
-        const d = document.createElement("div");
-        d.className = "g-item";
-        d.innerHTML = `<strong>${en}</strong><span class="ur" dir="rtl">${ur}</span><p>${def}</p>`;
-        list.appendChild(d);
-      });
-      document.getElementById("empty").hidden = n > 0;
-    }
-    document.getElementById("q").addEventListener("input", (e) => render(e.target.value));
-    render();
-  </script>
+  <script src="assets/glossary-data.js"></script>
+  <script src="assets/glossary-page.js"></script>
   <script src="assets/site.js" defer></script>
 </body>
 </html>
