@@ -165,8 +165,8 @@
       localStorage.setItem("pb_theme", next);
       btn.textContent = next === "dark" ? "☀" : "☾";
     };
-    const nav = document.querySelector(".topbar nav");
-    if (nav) nav.appendChild(btn);
+    const host = document.querySelector(".topbar nav") || document.querySelector(".topbar");
+    if (host && !host.querySelector(".theme-btn")) host.appendChild(btn);
   }
 
   function welcomeCard() {

@@ -49,7 +49,9 @@
       streakEl.className = "stat";
       streakEl.style.cssText = "display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #e7ecf6";
       streakEl.innerHTML = "<span>Day streak</span><strong id='p-streak'>0</strong>";
-      document.getElementById("p-best").closest(".stat").after(streakEl);
+      const anchor = document.getElementById("p-best");
+      const stat = anchor && anchor.closest(".stat");
+      if (stat) stat.after(streakEl); else streakEl.remove();
     }
     document.getElementById("p-streak").textContent = (data.streak || 0) + " day" + ((data.streak || 0) === 1 ? "" : "s");
     renderBadges(data.badges);
