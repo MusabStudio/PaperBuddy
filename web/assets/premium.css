@@ -777,3 +777,30 @@ body, .topbar, .c2-side, .c2-main, .c2-msgs, .bubble, .btn, .panel, .card, foote
 [data-theme="dark"] select { color-scheme: dark; }
 [data-theme="dark"] .btn-small { color: inherit; }
 [data-theme="dark"] .c2-item-row:hover { background: #17263d; }
+
+
+/* ---------- canonical nav: always the same 8 tabs, never wrapped ---------- */
+.topbar nav { flex-wrap: nowrap; align-items: center; min-width: 0; }
+.topbar nav a { flex: 0 0 auto; white-space: nowrap; }
+
+@media (max-width: 1280px) {
+  .brand-sub { display: none; }
+  .topbar nav { gap: 2px; }
+  .topbar nav a { padding: 7px 9px; font-size: 12.5px; }
+  .topbar nav a.wa-link { padding: 6px 10px; font-size: 12px; }
+  .gh-btn .gh-label { display: none; }
+  .gh-btn { padding: 7px; }
+}
+
+@media (max-width: 1024px) {
+  .topbar nav {
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .topbar nav::-webkit-scrollbar { display: none; }
+  /* keep the theme toggle reachable while the links scroll */
+  .topbar nav .theme-btn {
+    position: sticky; right: 0; flex: 0 0 auto;
+    background: #0f2a4a; box-shadow: -8px 0 12px rgba(11,37,69,.55);
+  }
+}
