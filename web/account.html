@@ -104,7 +104,7 @@
             <button class="btn btn-green" type="submit" style="width:100%">Create account</button>
             <div class="form-msg" id="su-msg"></div>
           </form>
-          <p class="section-sub" style="margin-top:10px;font-size:12px">Every account has its own profile, scores and badges. We store only your name, email and a password hash.</p>
+          <p class="section-sub" style="margin-top:10px;font-size:12px">Every account has its own profile, scores and badges. We store only your name, email, a password hash and your chosen avatar and frame.</p>
         </div>
       </div>
     </section>
@@ -113,7 +113,7 @@
       <div class="split">
         <div class="panel">
           <div class="profile-head">
-            <div class="bigav" id="p-avatar">M</div>
+            <div class="profile-avatar" id="p-avatar"></div>
             <div><h3 id="p-name">—</h3><p id="p-email">—</p></div>
           </div>
           <div class="stat" style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px dashed #e7ecf6">
@@ -134,6 +134,19 @@
           <h3>Badges</h3>
           <div class="badge-grid" id="badges"></div>
         </div>
+      </div>
+
+
+      <div class="panel profile-customize" id="customize" style="margin-top:20px">
+        <div class="section-head" style="margin-bottom:0">
+          <span class="chip">Profile picture</span>
+          <h3>Choose your look</h3>
+          <p class="section-sub">Pick one of 16 cartoon avatars and an animated frame. It appears on your profile, header and chat. Cartoon avatars: DiceBear Avataaars by Pablo Stanley.</p>
+        </div>
+        <h4 style="margin:14px 0 0">Avatar</h4>
+        <div class="avatar-grid" id="avatarGrid"></div>
+        <h4 style="margin:18px 0 0">Animated frame</h4>
+        <div class="frame-grid" id="frameGrid"></div>
       </div>
 
       <div class="panel" style="margin-top:20px">

@@ -108,7 +108,7 @@ async function currentUser(req, env) {
   const token = cookieToken(req);
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT u.id, u.name, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?"
+    "SELECT u.id, u.name, u.email, u.avatar, u.frame FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?"
   ).bind(token, Date.now()).first();
   return row || null;
 }
@@ -1009,6 +1009,19 @@ async function handleApi(req, env, url) {
     return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
   }
 
+  if (path === "/profile/avatar" && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in.", 401);
+    const body = await req.json().catch(() => ({}));
+    const avatar = String(body.avatar || "");
+    const frame = String(body.frame || "");
+    if (avatar && !/^avatar-(0[1-9]|1[0-6])$/.test(avatar)) return bad("Unknown avatar.", 400);
+    if (frame && !/^frame-(0[1-9]|1[0-9]|2[0-6])$/.test(frame)) return bad("Unknown frame.", 400);
+    await env.DB.prepare("UPDATE users SET avatar = ?, frame = ? WHERE id = ?")
+      .bind(avatar, frame, user.id).run();
+    return json({ ok: true, avatar, frame });
+  }
+
   if (path === "/me" && method === "GET") {
     const user = await currentUser(req, env);
     if (!user) return json({ user: null });
@@ -1026,7 +1039,7 @@ async function handleApi(req, env, url) {
     ).bind(user.id).all();
 
     return json({
-      user: { name: user.name, email: user.email },
+      user: { name: user.name, email: user.email, avatar: user.avatar || "", frame: user.frame || "" },
       attempts,
       streak,
       weak: weakRows.results || [],

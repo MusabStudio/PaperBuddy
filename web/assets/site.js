@@ -124,6 +124,16 @@
     if (m) m.classList.remove("show");
   }
 
+  function avatarMarkup(user, extraClass) {
+    const avatar = user && /^avatar-(0[1-9]|1[0-6])$/.test(String(user.avatar || "")) ? user.avatar : "";
+    const frame = user && /^frame-(0[1-9]|1[0-9]|2[0-6])$/.test(String(user.frame || "")) ? user.frame : "";
+    const initial = esc(((user && user.name ? user.name[0] : "S") || "S").toUpperCase());
+    const src = avatar ? "/assets/avatars/" + avatar + ".png" : "";
+    const cls = "avatar-frame" + (frame ? " " + frame : "") + (extraClass ? " " + extraClass : "");
+    const inner = src ? `<img src="${src}" alt="">` : `<span class="avatar-fallback">${initial}</span>`;
+    return `<span class="${cls}">${inner}</span>`;
+  }
+
   async function paintAuth() {
     const slot = document.getElementById("auth-slot");
     if (!slot) return;
@@ -134,8 +144,9 @@
       document.dispatchEvent(new CustomEvent("pb:auth", { detail: { user: window.AUTH.user } }));
       if (user) {
         slot.innerHTML = "";
-        const a = el("a", "auth-pill", `<span class="avatar">${user.name[0].toUpperCase()}</span><span>${user.name}</span>`);
+        const a = el("a", "auth-pill");
         a.href = "account.html";
+        a.innerHTML = avatarMarkup(user) + `<span>${esc(user.name)}</span>`;
         slot.appendChild(a);
       } else {
         slot.innerHTML = `<a class="btn btn-small btn-gold" href="account.html">Sign in</a>`;
@@ -390,5 +401,5 @@
     return s;
   }
 
-  window.UI = { el, toast, api, openPdf, closeViewer, paintAuth, md, gateModal, lockPanel };
+  window.UI = { el, toast, api, openPdf, closeViewer, paintAuth, md, gateModal, lockPanel, avatarMarkup };
 })();

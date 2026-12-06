@@ -135,12 +135,12 @@
 
   function paintUser(user) {
     const name = (user && user.name) || "Guest";
-    const plan = user ? "Free plan" : "Sign in to save chats";
+    const plan = user ? (user.email || "") : "Sign in to save chats";
     const avatar = $("c2Avatar");
     const nameEl = $("c2UserName");
     const planEl = $("c2UserPlan");
     const userEl = $("c2User");
-    if (avatar) avatar.textContent = (name.trim()[0] || "S").toUpperCase();
+    if (avatar) avatar.innerHTML = UI.avatarMarkup(user);
     if (nameEl) nameEl.textContent = name;
     if (planEl) planEl.textContent = plan;
     if (userEl) userEl.title = user ? user.email : "Sign in to save chats";
@@ -359,6 +359,12 @@
     row.appendChild(bubble);
     if (role === "user") {
       bubble.textContent = text;
+      if (window.AUTH && window.AUTH.user) {
+        const av = document.createElement("span");
+        av.className = "msg-avatar";
+        av.innerHTML = UI.avatarMarkup(window.AUTH.user);
+        row.appendChild(av);
+      }
       const img = metaOf(meta).image;
       if (img) {
         const i = document.createElement("img");
@@ -932,6 +938,8 @@
         UI.lockPanel(document.querySelector(".c2-main"), "Sign in to chat", "Studify is free with an account.");
         return;
       }
+      window.AUTH.user = me.user;
+      paintUser(me.user);
     } catch { return; }
     await loadList();
     loadModels();

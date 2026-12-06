@@ -19,6 +19,69 @@
     ["distinction", "👑", "Distinction", "Complete with 90%+"]
   ];
 
+
+  const AVATARS = Array.from({ length: 16 }, (_, i) => `avatar-${String(i + 1).padStart(2, "0")}`);
+  const FRAMES = Array.from({ length: 26 }, (_, i) => `frame-${String(i + 1).padStart(2, "0")}`);
+  const FRAME_NAMES = [
+    "Gold", "Rose", "Neon", "Galaxy", "Emerald", "Flame", "Ice", "Rainbow",
+    "Silver", "Rose gold", "Violet", "Teal", "Sunset", "Mint", "Lavender", "Crimson",
+    "Candy", "Lime", "Midnight", "Pearl", "Peach", "Ocean", "Bubblegum", "Forest",
+    "Royal", "Holographic"
+  ];
+
+  function avatarSrc(user) {
+    const id = user && /^avatar-(0[1-9]|1[0-6])$/.test(String(user.avatar || "")) ? user.avatar : "avatar-01";
+    return "/assets/avatars/" + id + ".png";
+  }
+
+  function renderCustomize(user) {
+    const grid = $("avatarGrid");
+    const frames = $("frameGrid");
+    if (!grid || !frames) return;
+    const src = avatarSrc(user);
+    grid.innerHTML = AVATARS.map((id, i) => `
+      <button class="avatar-option${user.avatar === id ? " on" : ""}" data-avatar="${id}" type="button" title="Avatar ${i + 1}">
+        <span class="avatar-frame"><img src="/assets/avatars/${id}.png" alt=""></span>
+        <small>${i + 1}</small>
+      </button>`).join("");
+    frames.innerHTML = `
+      <button class="frame-option${!user.frame ? " on" : ""}" data-frame="" type="button">
+        <span class="avatar-frame"><img src="${src}" alt=""></span><small>None</small>
+      </button>` +
+      FRAMES.map((id, i) => `
+      <button class="frame-option${user.frame === id ? " on" : ""}" data-frame="${id}" type="button" title="${FRAME_NAMES[i]}">
+        <span class="avatar-frame ${id}"><img src="${src}" alt=""></span><small>${FRAME_NAMES[i]}</small>
+      </button>`).join("");
+
+    grid.querySelectorAll("[data-avatar]").forEach((b) => {
+      b.onclick = () => saveProfile({ avatar: b.dataset.avatar });
+    });
+    frames.querySelectorAll("[data-frame]").forEach((b) => {
+      b.onclick = () => saveProfile({ frame: b.dataset.frame });
+    });
+  }
+
+  async function saveProfile(patch) {
+    const current = window.AUTH && window.AUTH.user;
+    if (!current) return;
+    const next = { ...current, ...patch };
+    try {
+      const res = await API("/profile/avatar", {
+        method: "POST",
+        body: JSON.stringify({ avatar: next.avatar || "", frame: next.frame || "" }),
+      });
+      Object.assign(current, { avatar: res.avatar || "", frame: res.frame || "" });
+      window.AUTH.user = current;
+      const av = $("p-avatar");
+      if (av) av.innerHTML = window.UI.avatarMarkup(current);
+      renderCustomize(current);
+      window.UI.paintAuth();
+      window.UI.toast("Profile updated");
+    } catch (e) {
+      window.UI.toast(e.message || "Could not save profile");
+    }
+  }
+
   function renderBadges(earned) {
     const ids = new Set((earned || []).map((b) => b.id.replace(/^star-.*/, "star")));
     const box = $("badges");
@@ -35,8 +98,12 @@
   function show(user, data) {
     $("guest").hidden = !!user;
     $("profile").hidden = !user;
+    const customize = $("customize");
+    if (customize) customize.hidden = !user;
     if (!user) return;
-    $("p-avatar").textContent = user.name[0].toUpperCase();
+    window.AUTH.user = user;
+    $("p-avatar").innerHTML = window.UI.avatarMarkup(user);
+    renderCustomize(user);
     $("p-name").textContent = user.name;
     $("p-email").textContent = user.email;
     $("p-attempts").textContent = data.totals.attempts;
