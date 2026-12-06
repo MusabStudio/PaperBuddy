@@ -936,11 +936,10 @@
   const chatShell = document.querySelector(".c2");
   const sideEl = $("side");
   const sidebarToggle = $("sidebarToggle");
-  const edgePeek = $("sidePeek");
-  const SIDEBAR_KEY = "pb_sidebar_pinned";
-  let sidebarPinned = true;
+  const SIDEBAR_KEY = "pb_sidebar_pinned_v2";
+  let sidebarPinned = false;
   let peekTimer = null;
-  try { sidebarPinned = localStorage.getItem(SIDEBAR_KEY) !== "0"; } catch {}
+  try { sidebarPinned = localStorage.getItem(SIDEBAR_KEY) === "1"; } catch {}
 
   function chatDesktop() { return window.innerWidth > 860; }
   function applySidebar() {
@@ -978,10 +977,6 @@
     };
     sidebarToggle.addEventListener("mouseenter", peekOn);
     sidebarToggle.addEventListener("mouseleave", peekOff);
-    if (edgePeek) {
-      edgePeek.addEventListener("mouseenter", peekOn);
-      edgePeek.addEventListener("mouseleave", peekOff);
-    }
     if (sideEl) {
       sideEl.addEventListener("mouseenter", peekOn);
       sideEl.addEventListener("mouseleave", peekOff);
