@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep the PaperBuddy VPS media URL registered
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=30s
+Unit=paperbuddyvps-register.service
+
+[Install]
+WantedBy=timers.target

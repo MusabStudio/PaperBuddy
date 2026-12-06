@@ -1,0 +1,15 @@
+[Unit]
+Description=PaperBuddy VPS Cloudflare tunnel
+After=network.target paperbuddyvps-media.service
+
+[Service]
+Type=simple
+User=ubuntu
+ExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8790
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

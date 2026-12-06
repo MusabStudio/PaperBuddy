@@ -1,0 +1,17 @@
+[Unit]
+Description=PaperBuddy VPS media store
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+EnvironmentFile=/etc/paperbuddy/media.env
+ExecStart=/usr/bin/python3 /srv/paperbuddy/media_service.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

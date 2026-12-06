@@ -1,0 +1,10 @@
+[Unit]
+Description=Register the PaperBuddy VPS media URL
+After=network.target paperbuddyvps-tunnel.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+EnvironmentFile=/etc/paperbuddy/media.env
+ExecStart=/srv/paperbuddy/register_tunnel.sh
