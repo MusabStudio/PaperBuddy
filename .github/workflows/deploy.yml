@@ -37,3 +37,31 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: echo "${{ secrets.REFLECTION_API_KEY }}" | npx wrangler secret put REFLECTION_API_KEY
+
+      - name: Set admin hash
+        if: ${{ secrets.ADMIN_KEY_HASH != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: echo "${{ secrets.ADMIN_KEY_HASH }}" | npx wrangler secret put ADMIN_KEY_HASH
+
+      - name: Set VPS registration token
+        if: ${{ secrets.VPS_TOKEN != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: echo "${{ secrets.VPS_TOKEN }}" | npx wrangler secret put VPS_TOKEN
+
+      - name: Set media token
+        if: ${{ secrets.MEDIA_TOKEN != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: echo "${{ secrets.MEDIA_TOKEN }}" | npx wrangler secret put MEDIA_TOKEN
+
+      - name: Set media fallback URL
+        if: ${{ secrets.MEDIA_URL != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: echo "${{ secrets.MEDIA_URL }}" | npx wrangler secret put MEDIA_URL
