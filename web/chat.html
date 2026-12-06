@@ -1040,6 +1040,31 @@
       body.chat-page .c2 { height: calc(100dvh - var(--topbar-h, 56px)); }
     }
 
+
+    /* ===== collapsible sidebar ===== */
+    .c2 { position: relative; transition: grid-template-columns .22s ease; }
+    .c2-side { transition: transform .22s ease, opacity .18s ease, box-shadow .22s ease; }
+    .c2-sidebar-toggle { display: none; flex: 0 0 auto; }
+    .c2-edge-peek { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; z-index: 35; }
+    @media (min-width: 861px) {
+      .c2-sidebar-toggle { display: grid; }
+      body.chat-page .c2.sidebar-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
+      body.chat-page .c2.sidebar-collapsed .c2-side {
+        position: absolute; left: 0; top: 0; bottom: 0; width: 300px; height: 100%;
+        transform: translateX(-104%); opacity: 0; pointer-events: none; z-index: 28;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, .28);
+      }
+      body.chat-page .c2.sidebar-collapsed.sidebar-peek .c2-side {
+        transform: none; opacity: 1; pointer-events: auto;
+      }
+      body.chat-page .c2.sidebar-collapsed .c2-edge-peek { display: block; }
+      body.chat-page .c2.sidebar-collapsed .c2-main { grid-column: 1 / -1; }
+    }
+    @media (max-width: 860px) {
+      .c2-sidebar-toggle { display: none !important; }
+      .c2-edge-peek { display: none !important; }
+    }
+
   </style>
 </head>
 <body class="chat-page">
@@ -1063,6 +1088,7 @@
   <div class="drop-zone" id="dropZone">Drop an image or PDF to attach</div>
   <div class="c2-backdrop" id="sideBackdrop"></div>
   <div class="c2">
+    <div class="c2-edge-peek" id="sidePeek" aria-hidden="true"></div>
     <aside class="c2-side" id="side">
       <div class="c2-side-head">
         <strong>Chats</strong>
@@ -1114,12 +1140,12 @@
     <section class="c2-main">
       <div class="c2-bar">
         <button class="c2-icon-btn c2-menu-btn" id="toggleSide" type="button" aria-label="Open chat history">☰</button>
+        <button class="c2-icon-btn c2-sidebar-toggle" id="sidebarToggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>
         <div class="c2-title" id="c2Title">New chat</div>
         <div class="c2-bar-actions">
-          <span class="model-chips" id="modelChips">
-            <span class="model-chip" id="modelText" title="Text model">…</span>
-            <span class="model-chip vision" id="modelVision" title="Image model">…</span>
-          </span>
+
           <button class="c2-icon-btn" id="newChatTop" type="button" title="New chat" aria-label="New chat">+</button>
           <div class="c2-more-wrap">
             <button class="c2-icon-btn" id="moreMenuBtn" type="button" title="More options" aria-label="More options">⋯</button>

@@ -378,7 +378,7 @@
     if (role === "assistant") {
       const tag = document.createElement("div");
       tag.className = "msg-tag";
-      tag.textContent = (meta && meta.model) || ($("modelText") ? $("modelText").textContent : "Studify");
+      tag.textContent = "Studify";
       row.appendChild(tag);
       actions(row, { content: text, id: meta && meta.id, bubble });
     }
@@ -550,6 +550,7 @@
   };
 
   async function loadModels() {
+    if (!document.getElementById("modelText") || !document.getElementById("modelVision")) return;
     try {
       const c = await UI.api("/capabilities");
       $("modelText").textContent = prettyModel(c.model);
@@ -929,6 +930,72 @@
 
   document.addEventListener("pb:auth", (e) => paintUser(e.detail && e.detail.user));
   paintUser(window.AUTH && window.AUTH.user);
+
+
+  /* ---------- collapsible sidebar ---------- */
+  const chatShell = document.querySelector(".c2");
+  const sideEl = $("side");
+  const sidebarToggle = $("sidebarToggle");
+  const edgePeek = $("sidePeek");
+  const SIDEBAR_KEY = "pb_sidebar_pinned";
+  let sidebarPinned = true;
+  let peekTimer = null;
+  try { sidebarPinned = localStorage.getItem(SIDEBAR_KEY) !== "0"; } catch {}
+
+  function chatDesktop() { return window.innerWidth > 860; }
+  function applySidebar() {
+    if (!chatShell) return;
+    if (!chatDesktop()) {
+      chatShell.classList.remove("sidebar-collapsed", "sidebar-peek");
+      return;
+    }
+    chatShell.classList.toggle("sidebar-collapsed", !sidebarPinned);
+    chatShell.classList.remove("sidebar-peek");
+    if (sidebarToggle) {
+      sidebarToggle.setAttribute("aria-expanded", String(sidebarPinned));
+      sidebarToggle.title = sidebarPinned ? "Collapse sidebar" : "Expand sidebar";
+      sidebarToggle.setAttribute("aria-label", sidebarToggle.title);
+    }
+  }
+  function peekOn() {
+    if (!chatDesktop() || sidebarPinned || !chatShell) return;
+    clearTimeout(peekTimer);
+    chatShell.classList.add("sidebar-peek");
+  }
+  function peekOff() {
+    if (!chatDesktop() || sidebarPinned || !chatShell) return;
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => {
+      if (sideEl && !sideEl.matches(":hover")) chatShell.classList.remove("sidebar-peek");
+    }, 160);
+  }
+  if (chatShell && sidebarToggle) {
+    applySidebar();
+    sidebarToggle.onclick = () => {
+      sidebarPinned = !sidebarPinned;
+      try { localStorage.setItem(SIDEBAR_KEY, sidebarPinned ? "1" : "0"); } catch {}
+      applySidebar();
+    };
+    sidebarToggle.addEventListener("mouseenter", peekOn);
+    sidebarToggle.addEventListener("mouseleave", peekOff);
+    if (edgePeek) {
+      edgePeek.addEventListener("mouseenter", peekOn);
+      edgePeek.addEventListener("mouseleave", peekOff);
+    }
+    if (sideEl) {
+      sideEl.addEventListener("mouseenter", peekOn);
+      sideEl.addEventListener("mouseleave", peekOff);
+    }
+    window.addEventListener("resize", applySidebar);
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "b") {
+        e.preventDefault();
+        sidebarPinned = !sidebarPinned;
+        try { localStorage.setItem(SIDEBAR_KEY, sidebarPinned ? "1" : "0"); } catch {}
+        applySidebar();
+      }
+    });
+  }
 
   /* ---------- boot ---------- */
   (async () => {
