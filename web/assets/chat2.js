@@ -847,27 +847,75 @@
     return { blob, pages: pdf.numPages, used: pages };
   }
 
+  function imageExt(file) {
+    const t = (file.type || "").toLowerCase();
+    if (t.includes("png")) return "png";
+    if (t.includes("webp")) return "webp";
+    if (t.includes("jpeg") || t.includes("jpg")) return "jpg";
+    const n = (file.name || "").toLowerCase();
+    if (n.endsWith(".png")) return "png";
+    if (n.endsWith(".webp")) return "webp";
+    if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "jpg";
+    return "";
+  }
+
+  async function shrinkImage(file) {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const max = 1800;
+      const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close?.();
+      return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
+    } catch {
+      return null;
+    }
+  }
+
   async function handleFile(f) {
     if (!f) return;
-    if (uploading) return UI.toast("Still uploading…");
-    const isImage = /^image\/(png|jpe?g|webp)$/.test(f.type);
-    const isPdf = f.type === "application/pdf";
+    if (uploading) return UI.toast("Still uploading...");
+    const isImage = String(f.type || "").startsWith("image/");
+    const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
 
     if (!isImage && !isPdf) return UI.toast("Only JPG, PNG, WebP or PDF");
-    if (isImage && f.size > 5 * 1024 * 1024) return UI.toast("Image must be under 5 MB");
     if (isPdf && f.size > 10 * 1024 * 1024) return UI.toast("PDF must be under 10 MB");
+    if (isImage && f.size > 20 * 1024 * 1024) return UI.toast("Image is too large");
 
     try {
-      let blob = f, ext = "jpg", label = f.name, size = (f.size / 1024).toFixed(0) + " KB";
+      let blob = f;
+      let ext = isImage ? imageExt(f) : "jpg";
+      let label = f.name || (isImage ? "camera.jpg" : "file.pdf");
+      let size = (f.size / 1024).toFixed(0) + " KB";
+
+      // Camera photos and large screenshots are resized before upload.
+      if (isImage && (!ext || f.size > 4.5 * 1024 * 1024)) {
+        const small = await shrinkImage(f);
+        if (small) {
+          blob = small;
+          ext = "jpg";
+          label = (f.name || "camera").replace(/\.[^.]+$/, "") + ".jpg";
+          size = (blob.size / 1024).toFixed(0) + " KB";
+        }
+      }
+      if (!ext) return UI.toast("Use a JPG, PNG or WebP image");
+      if (isImage && blob.size > 5 * 1024 * 1024) return UI.toast("Image must be under 5 MB");
 
       if (isPdf) {
-        UI.toast("Reading PDF…");
+        UI.toast("Reading PDF...");
         const r = await pdfToImage(f);
         blob = r.blob;
         ext = "jpg";
-        label = f.name + " · " + r.used + " page" + (r.used > 1 ? "s" : "");
+        label = (f.name || "document.pdf") + " - " + r.used + " page" + (r.used > 1 ? "s" : "");
         size = (blob.size / 1024).toFixed(0) + " KB";
       }
+      if (blob.size > 5 * 1024 * 1024) return UI.toast("Attachment must be under 5 MB");
 
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       previewUrl = URL.createObjectURL(blob);
@@ -875,17 +923,55 @@
 
       const data = await uploadBlob(blob, ext, label);
       pendingImage = data.id;
-      UI.toast(isPdf ? "Document attached — pages sent as images" : "Image attached");
+      UI.toast(isPdf ? "Document attached - pages sent as images" : "Image attached");
     } catch (e) {
       clearAttachment();
       UI.toast(e.message || "Could not attach file");
     }
   }
 
+  function pastedFile(e) {
+    const dt = e.clipboardData;
+    if (!dt) return null;
+    if (dt.files && dt.files.length) return dt.files[0];
+    for (const item of dt.items || []) {
+      if (item.kind !== "file") continue;
+      const f = item.getAsFile();
+      if (f) return f;
+    }
+    return null;
+  }
+
   $("attach").onclick = () => $("file").click();
   $("file").addEventListener("change", (e) => {
     const f = e.target.files && e.target.files[0];
     e.target.value = "";
+    handleFile(f);
+  });
+
+  if ($("camera")) $("camera").onclick = () => $("cameraFile").click();
+  if ($("cameraFile")) {
+    $("cameraFile").addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = "";
+      handleFile(f);
+    });
+  }
+
+  const chatInput = $("input");
+  chatInput.addEventListener("paste", (e) => {
+    const f = pastedFile(e);
+    if (!f) return;
+    e.preventDefault();
+    handleFile(f);
+  });
+  document.addEventListener("paste", (e) => {
+    if (e.defaultPrevented) return;
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    const f = pastedFile(e);
+    if (!f) return;
+    e.preventDefault();
     handleFile(f);
   });
 
@@ -919,7 +1005,7 @@
     let userRow = null;
     if (!regenerate) {
       const attachSrc = image ? "/api/media/" + image : null;
-      userRow = addMessage("user", content || "📷 Image");
+      userRow = addMessage("user", content || "Image attached");
       if (attachSrc) {
         const img = document.createElement("img");
         img.className = "attach chat-image";

@@ -842,7 +842,7 @@ async function handleApi(req, env, url) {
 
       const system = chat2System({ mode: chat.mode, board: chat.board, klass: chat.klass, subject: chat.subject, chapter: chat.chapter, action });
       const ask = userText.trim() || "Read this image and explain what it shows. If it is a question, answer it.";
-      const imageInstruction = "The student attached an image. Follow all system rules exactly. Read the image carefully, answer the student's question, and show the working. Use LaTeX for all mathematics.";
+      const imageInstruction = "The student attached an image. Follow all system rules exactly. Read the image carefully, help the student understand the method, work through the problem one step at a time, and do not just give the final answer. Use LaTeX for all mathematics.";
 
       const title = chat.title === "New chat" ? shortChatTitle(userText || "Image question") : chat.title;
       const saveReply = async (reply) => {

@@ -1210,6 +1210,28 @@
     img.attach.chat-image { cursor: zoom-in; transition: transform .2s ease, box-shadow .2s ease; }
     img.attach.chat-image:hover { transform: scale(1.01); box-shadow: 0 8px 24px rgba(11, 37, 69, .18); }
 
+    /* mobile camera + dark image message contrast */
+    .camera-btn {
+      display: none;
+      width: 38px; height: 38px;
+      place-items: center;
+      border: 1px solid #e3eaf6; border-radius: 50%;
+      background: #fff; color: #41506a;
+      cursor: pointer; flex: 0 0 auto;
+    }
+    .camera-btn:hover { background: #f2f6fd; }
+    .bubble img.attach { background: #fff; padding: 2px; }
+    [data-theme="dark"] .bubble.user {
+      background: linear-gradient(135deg, #ffb703, #fb8500);
+      color: #0b2545;
+    }
+    [data-theme="dark"] .bubble img.attach { background: #fff; }
+    [data-theme="dark"] .camera-btn { background: #1a2942; border-color: #2a3d5c; color: #c7d6ec; }
+    [data-theme="dark"] .camera-btn:hover { background: #24344f; }
+    @media (max-width: 860px) {
+      .camera-btn { display: grid; }
+    }
+
 </style>
 </head>
 <body class="chat-page">
@@ -1330,6 +1352,10 @@
         <form class="c2-composer" id="form">
           <button class="attach-btn" id="attach" type="button" title="Add an image or PDF" aria-label="Add an image or PDF">+</button>
           <input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden>
+          <button class="camera-btn" id="camera" type="button" title="Take a photo" aria-label="Take a photo">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          </button>
+          <input type="file" id="cameraFile" accept="image/*" capture="environment" hidden>
           <div class="preview-card" id="preview" hidden>
             <img id="previewImg" alt="attachment">
             <div class="pv-meta">
