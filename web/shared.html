@@ -113,7 +113,26 @@
       .shared-actions a { display: none; }
       .shared-brand small { display: none; }
     }
-  </style>
+      .shared-attach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; max-width: 360px; }
+    .shared-attach-grid .shared-thumb { width: 100%; height: 120px; object-fit: cover; margin: 0; border-radius: 10px; }
+    .shared-docs { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; max-width: 360px; }
+    .shared-doc {
+      display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+      border-radius: 9px; background: rgba(11, 37, 69, .08); color: #0b2545;
+      text-decoration: none; font-size: 11px;
+    }
+    .shared-doc:hover { background: rgba(11, 37, 69, .14); }
+    .shared-doc-icon {
+      width: 30px; height: 30px; display: grid; place-items: center;
+      border-radius: 7px; background: #fff; color: #1d4f8c;
+      font-size: 8px; font-weight: 800; flex: 0 0 auto;
+    }
+    .shared-doc-info { min-width: 0; }
+    .shared-doc-info strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+    .shared-doc-info small { display: block; color: #4b5b72; font-size: 9.5px; }
+    [data-theme="dark"] .shared-doc { background: rgba(11, 37, 69, .18); color: #0b2545; }
+
+</style>
 </head>
 <body class="shared-page">
   <header class="shared-top">

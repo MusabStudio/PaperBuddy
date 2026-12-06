@@ -91,17 +91,55 @@ async function imageDataUrl(env, mediaId) {
   }
 }
 
+function metaImages(meta) {
+  let m = meta;
+  if (typeof m === "string") {
+    try { m = JSON.parse(m); } catch { m = null; }
+  }
+  if (!m) return [];
+  if (Array.isArray(m.images)) return m.images.filter(Boolean).slice(0, 4);
+  if (m.image) return [m.image];
+  return [];
+}
+
+function metaDocuments(meta) {
+  let m = meta;
+  if (typeof m === "string") {
+    try { m = JSON.parse(m); } catch { m = null; }
+  }
+  if (!m || !Array.isArray(m.documents)) return [];
+  return m.documents.slice(0, 4).map((d) => ({
+    id: String(d && d.id || "").slice(0, 80),
+    mediaId: String(d && d.mediaId || "").slice(0, 80),
+    name: String(d && d.name || "Document").slice(0, 120),
+    kind: String(d && d.kind || "document").slice(0, 12),
+    pages: Math.max(0, Math.min(999, Number(d && d.pages) || 0)),
+  }));
+}
+
 async function chatHistory(env, chatId, opts = {}) {
   const limit = Math.max(1, Math.min(50, Number(opts.limit) || 12));
   const excludeId = String(opts.excludeId || "");
   const sql = excludeId
-    ? `SELECT role, content FROM chat_messages WHERE chat_id = ? AND id != ? ORDER BY created_at DESC LIMIT ${limit}`
-    : `SELECT role, content FROM chat_messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT ${limit}`;
+    ? `SELECT role, content, meta FROM chat_messages WHERE chat_id = ? AND id != ? ORDER BY created_at DESC LIMIT ${limit}`
+    : `SELECT role, content, meta FROM chat_messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT ${limit}`;
   const stmt = excludeId
     ? env.DB.prepare(sql).bind(chatId, excludeId)
     : env.DB.prepare(sql).bind(chatId);
   const rows = await stmt.all();
-  return (rows.results || []).reverse().map((m) => ({ role: m.role, content: m.content }));
+  return (rows.results || []).reverse().map((m) => {
+    let extra = "";
+    try {
+      const meta = JSON.parse(m.meta || "null");
+      if (meta && Array.isArray(meta.documents)) {
+        extra = meta.documents.map((d) => {
+          const label = `[Attached ${String(d.kind || "document").toUpperCase()}: ${d.name || "file"}${d.pages ? " (" + d.pages + " pages)" : ""}]`;
+          return label + "\n" + String(d.text || "").slice(0, 3000);
+        }).join("\n\n");
+      }
+    } catch {}
+    return { role: m.role, content: (String(m.content || "") + (extra ? "\n\n" + extra : "")).slice(0, 12000) };
+  });
 }
 
 function publicPaper(id) {
@@ -567,11 +605,14 @@ async function handleApi(req, env, url) {
     if (!bases.length || !env.MEDIA_TOKEN) return bad("Media storage is not configured.", 503);
 
     const ext = String(req.headers.get("x-ext") || "").toLowerCase();
-    if (!["jpg", "jpeg", "png", "webp"].includes(ext)) return bad("Only images are supported.", 415);
+    const isImage = ["jpg", "jpeg", "png", "webp"].includes(ext);
+    const isDoc = ["pdf", "docx"].includes(ext);
+    if (!isImage && !isDoc) return bad("Only images, PDF or DOCX are supported.", 415);
 
     const buf = await req.arrayBuffer();
     if (!buf || buf.byteLength === 0) return bad("Empty file.");
-    if (buf.byteLength > 5 * 1024 * 1024) return bad("Image is larger than 5 MB.", 413);
+    const limit = isDoc ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
+    if (buf.byteLength > limit) return bad(isDoc ? "Document is larger than 10 MB." : "Image is larger than 5 MB.", 413);
 
     let up = null;
     for (const base of bases) {
@@ -724,11 +765,14 @@ async function handleApi(req, env, url) {
       "SELECT role, content, meta, created_at FROM chat_messages WHERE chat_id = ? ORDER BY created_at ASC LIMIT 400"
     ).bind(share.chat_id).all();
     const messages = (msgs.results || []).map((m) => {
+      const images = metaImages(m.meta);
+      const docs = metaDocuments(m.meta);
       let meta = null;
-      try {
-        const j = JSON.parse(m.meta || "null");
-        if (j && j.image) meta = { image: j.image };
-      } catch {}
+      if (images.length || docs.length) {
+        meta = {};
+        if (images.length) { meta.image = images[0]; meta.images = images; }
+        if (docs.length) meta.documents = docs;
+      }
       return {
         role: m.role === "assistant" ? "assistant" : "user",
         content: m.content,
@@ -764,8 +808,31 @@ async function handleApi(req, env, url) {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
     const regenerate = !!body.regenerate;
-    const imageId = String(body.image || "").replace(/[^\w.-]/g, "");
+    const rawImages = Array.isArray(body.images) ? body.images : (body.image ? [body.image] : []);
+    const rawDocs = Array.isArray(body.documents) ? body.documents : [];
+    const imageIds = [...new Set(rawImages.map((x) => String(x || "").replace(/[^\w.-]/g, "")).filter(Boolean))];
+    const documents = rawDocs.slice(0, 4).map((d) => ({
+      id: String(d && d.id || "").replace(/[^\w.-]/g, ""),
+      mediaId: String(d && d.mediaId || "").replace(/[^\w.-]/g, ""),
+      name: String(d && d.name || "Document").slice(0, 120),
+      kind: /^(pdf|docx)$/i.test(String(d && d.kind || "")) ? String(d.kind).toLowerCase() : "document",
+      pages: Math.max(0, Math.min(999, Number(d && d.pages) || 0)),
+      text: String(d && d.text || "").slice(0, 20000),
+    })).filter((d) => d.id || d.mediaId || d.text);
+    const visionIds = [...new Set([...imageIds, ...documents.map((d) => d.mediaId).filter(Boolean)])].slice(0, 4);
+    if (rawImages.length > 4 || rawDocs.length > 4 || imageIds.length + documents.length > 4) {
+      return bad("You can attach up to 4 images or documents.", 400);
+    }
+
     let userText = String(body.content || "").slice(0, 4000);
+    const docContext = documents.map((d) => {
+      const label = `[Attached ${d.kind.toUpperCase()}: ${d.name}${d.pages ? " (" + d.pages + " pages)" : ""}]`;
+      return label + (d.text ? "\n" + d.text : "");
+    }).join("\n\n").slice(0, 30000);
+    const userMeta = {};
+    if (imageIds.length) { userMeta.image = imageIds[0]; userMeta.images = imageIds; }
+    if (documents.length) userMeta.documents = documents;
+    const userMetaJson = Object.keys(userMeta).length ? JSON.stringify(userMeta) : null;
 
     let userMsgId = null;
     let userMsgAt = Date.now();
@@ -778,17 +845,16 @@ async function handleApi(req, env, url) {
         "DELETE FROM chat_messages WHERE id = (SELECT id FROM chat_messages WHERE chat_id = ? AND role = 'assistant' ORDER BY created_at DESC LIMIT 1)"
       ).bind(chatId).run();
     } else {
-      if (!userText.trim()) return bad("Message is empty.");
+      if (!userText.trim() && !visionIds.length && !documents.length) return bad("Message is empty.");
       userMsgId = crypto.randomUUID();
       userMsgAt = Date.now();
       await env.DB.prepare(
         "INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)"
-      ).bind(userMsgId, chatId, "user", userText,
-             imageId ? JSON.stringify({ image: imageId }) : null, userMsgAt).run();
-      if (imageId) {
+      ).bind(userMsgId, chatId, "user", userText, userMetaJson, userMsgAt).run();
+      for (const image of visionIds) {
         await env.DB.prepare(
           "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at) VALUES (?,?,?,?,?,?,?)"
-        ).bind(crypto.randomUUID(), chatId, user.id, imageId, userText.slice(0, 500), userMsgId, userMsgAt).run().catch(() => {});
+        ).bind(crypto.randomUUID(), chatId, user.id, image, userText.slice(0, 500), userMsgId, userMsgAt).run().catch(() => {});
       }
     }
 
@@ -811,40 +877,46 @@ async function handleApi(req, env, url) {
       return json({ reply, guard: "homework" });
     }
 
-    // ---- image understanding (streamed when the provider supports SSE) ----
-    if (imageId) {
-      if (!env.MEDIA_URL) return bad("Image storage is not configured.", 503);
+    // ---- image / PDF-page understanding (streamed when the provider supports SSE) ----
+    if (visionIds.length) {
+      const bases = await mediaBases(env);
+      if (!bases.length) return bad("Image storage is not configured.", 503);
       const apiKey = env.AI_KEY || env.REFLECTION_API_KEY;
       if (!apiKey) return bad("AI key missing.", 503);
       const base = env.AI_BASE || AI_BASE;
       const visionModel = env.VISION_MODEL || "mimo-v2.6-flash";
 
-      const imgRes = await mediaFetch(env, "/i/" + imageId);
-      if (!imgRes) return bad("Image not found.", 404);
-      const bytes = new Uint8Array(await imgRes.arrayBuffer());
-      let bin = "";
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      const mime = imageId.endsWith(".png") ? "image/png" : imageId.endsWith(".webp") ? "image/webp" : "image/jpeg";
-      const dataUrl = "data:" + mime + ";base64," + btoa(bin);
-
-      // Same memory as the text model, plus the previous two images so the
-      // vision model can follow a multi-image conversation.
-      const priorHistory = await chatHistory(env, chatId, { limit: 12, excludeId: userMsgId || "" });
-      const priorImages = await env.DB.prepare(
-        "SELECT media_id FROM chat_images WHERE chat_id = ? AND user_id = ? AND media_id != ? ORDER BY created_at DESC LIMIT 2"
-      ).bind(chatId, user.id, imageId).all();
+      // Same memory as the text model. Keep visual memory to at most four
+      // images total: previous images first, then the current attachments.
+      const priorRows = await env.DB.prepare(
+        "SELECT media_id FROM chat_images WHERE chat_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 8"
+      ).bind(chatId, user.id).all();
+      const priorIds = [];
+      for (const row of priorRows.results || []) {
+        const id = row.media_id;
+        if (!id || visionIds.includes(id) || priorIds.includes(id)) continue;
+        priorIds.push(id);
+        if (priorIds.length >= Math.max(0, 4 - visionIds.length)) break;
+      }
       const imageParts = [];
-      for (const row of (priorImages.results || []).reverse()) {
-        const url = await imageDataUrl(env, row.media_id);
+      for (const id of priorIds.reverse()) {
+        const url = await imageDataUrl(env, id);
         if (url) imageParts.push({ type: "image_url", image_url: { url } });
       }
-      imageParts.push({ type: "image_url", image_url: { url: dataUrl } });
+      let currentLoaded = 0;
+      for (const id of visionIds) {
+        const url = await imageDataUrl(env, id);
+        if (url) { imageParts.push({ type: "image_url", image_url: { url } }); currentLoaded++; }
+      }
+      if (!currentLoaded) return bad("Could not read the attached images.", 404);
 
+      const priorHistory = await chatHistory(env, chatId, { limit: 12, excludeId: userMsgId || "" });
       const system = chat2System({ mode: chat.mode, board: chat.board, klass: chat.klass, subject: chat.subject, chapter: chat.chapter, action });
-      const ask = userText.trim() || "Read this image and explain what it shows. If it is a question, answer it.";
-      const imageInstruction = "The student attached an image. Follow all system rules exactly. Read the image carefully, help the student understand the method, work through the problem one step at a time, and do not just give the final answer. Use LaTeX for all mathematics.";
+      const ask = userText.trim() || (documents.length ? "Read the attached document and explain what it contains." : "Read the attached image and explain what it shows. If it is a question, answer it.");
+      const imageInstruction = "The student attached one or more images or PDF pages. Follow all system rules exactly. Read them carefully, help the student understand the method, work through the problem one step at a time, and do not just give the final answer. Use LaTeX for all mathematics.";
+      const requestText = docContext ? ask + "\n\n" + docContext : ask;
 
-      const title = chat.title === "New chat" ? shortChatTitle(userText || "Image question") : chat.title;
+      const title = chat.title === "New chat" ? shortChatTitle(userText || (documents.length ? "Document question" : "Image question")) : chat.title;
       const saveReply = async (reply) => {
         const mid = crypto.randomUUID();
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
@@ -858,7 +930,7 @@ async function handleApi(req, env, url) {
         { role: "system", content: system },
         ...priorHistory,
         { role: "user", content: [
-          { type: "text", text: imageInstruction + "\n\nStudent request: " + ask },
+          { type: "text", text: imageInstruction + "\n\nStudent request: " + requestText },
           ...imageParts,
         ] },
       ];
@@ -881,7 +953,7 @@ async function handleApi(req, env, url) {
       let up = await callVision(true);
       if (!up || !up.ok) up = await callVision(false);
       if (!up || !up.ok) {
-        return json({ error: "vision_failed", message: "Could not read that image. Try a clearer photo." }, 502);
+        return json({ error: "vision_failed", message: "Could not read the attachments. Try clearer files." }, 502);
       }
 
       const upstreamType = up.headers.get("content-type") || "";
@@ -916,7 +988,7 @@ async function handleApi(req, env, url) {
                 }
               }
             } catch {}
-            const mid = await saveReply(full || "I could not read that image.");
+            const mid = await saveReply(full || "I could not read the attachments.");
             send({ done: true, title, id: mid });
             try { controller.close(); } catch {}
           },
@@ -933,11 +1005,11 @@ async function handleApi(req, env, url) {
       // Some providers ignore stream:true and return one JSON object.
       try {
         const data = await up.json();
-        const reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "I could not read that image.";
+        const reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "I could not read the attachments.";
         const mid = await saveReply(reply);
-        return json({ reply, image: imageId, title, id: mid });
+        return json({ reply, images: visionIds, title, id: mid });
       } catch {
-        return json({ error: "vision_failed", message: "Could not read that image. Try a clearer photo." }, 502);
+        return json({ error: "vision_failed", message: "Could not read the attachments. Try clearer files." }, 502);
       }
     }
 

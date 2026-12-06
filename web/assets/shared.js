@@ -54,8 +54,48 @@
         : String(message.content || "");
     } else {
       bubble.textContent = message.content || "";
-      const media = message.meta && message.meta.image;
-      if (media) bubble.appendChild(makeImage(media));
+      const meta = message.meta || {};
+      const images = Array.isArray(meta.images) ? meta.images : (meta.image ? [meta.image] : []);
+      if (images.length === 1) {
+        bubble.appendChild(makeImage(images[0]));
+      } else if (images.length > 1) {
+        const grid = document.createElement("div");
+        grid.className = "shared-attach-grid";
+        images.slice(0, 4).forEach((id) => {
+          const img = makeImage(id);
+          img.classList.add("shared-thumb");
+          grid.appendChild(img);
+        });
+        bubble.appendChild(grid);
+      }
+
+      const docs = Array.isArray(meta.documents) ? meta.documents : [];
+      if (docs.length) {
+        const wrap = document.createElement("div");
+        wrap.className = "shared-docs";
+        docs.forEach((d) => {
+          const card = document.createElement(d.id ? "a" : "div");
+          card.className = "shared-doc";
+          if (d.id) {
+            card.href = "/vps/media/" + encodeURIComponent(d.id);
+            card.target = "_blank";
+            card.rel = "noopener";
+          }
+          const icon = document.createElement("span");
+          icon.className = "shared-doc-icon";
+          icon.textContent = d.kind === "pdf" ? "PDF" : d.kind === "docx" ? "DOCX" : "FILE";
+          const info = document.createElement("span");
+          info.className = "shared-doc-info";
+          const name = document.createElement("strong");
+          name.textContent = d.name || "Document";
+          const line = document.createElement("small");
+          line.textContent = [String(d.kind || "").toUpperCase(), d.pages ? (d.pages === 1 ? "1 page" : d.pages + " pages") : ""].filter(Boolean).join(" · ");
+          info.append(name, line);
+          card.append(icon, info);
+          wrap.appendChild(card);
+        });
+        bubble.appendChild(wrap);
+      }
     }
 
     row.appendChild(bubble);

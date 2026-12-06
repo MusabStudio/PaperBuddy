@@ -5,8 +5,7 @@
   let chatId = null;
   let streaming = false;
   let controller = null;
-  let pendingImage = null;
-  let previewUrl = null;
+  let pendingAttachments = [];
   let context = {};
   let streamPaintTimer = null;
   let currentImages = [];
@@ -558,6 +557,18 @@
     try { return JSON.parse(m); } catch { return {}; }
   }
 
+  function metaImages(m) {
+    const meta = metaOf(m);
+    if (Array.isArray(meta.images)) return meta.images.filter(Boolean).slice(0, 4);
+    if (meta.image) return [meta.image];
+    return [];
+  }
+
+  function metaDocuments(m) {
+    const meta = metaOf(m);
+    return Array.isArray(meta.documents) ? meta.documents.slice(0, 4) : [];
+  }
+
   function addMessage(role, text, meta) {
     $("empty")?.remove();
     const row = document.createElement("div");
@@ -566,6 +577,7 @@
     bubble.className = "bubble " + (role === "user" ? "user" : "bot");
     row.appendChild(bubble);
     if (role === "user") {
+      const metaObj = metaOf(meta);
       bubble.textContent = text;
       if (window.AUTH && window.AUTH.user) {
         const av = document.createElement("span");
@@ -573,17 +585,51 @@
         av.innerHTML = UI.avatarMarkup(window.AUTH.user);
         row.appendChild(av);
       }
-      const img = metaOf(meta).image;
-      if (img) {
-        const i = document.createElement("img");
-        i.className = "attach chat-image";
-        i.src = "/api/media/" + img;
-        i.alt = "attached image";
-        i.dataset.media = img;
-        i.tabIndex = 0;
-        i.setAttribute("role", "button");
-        i.title = "Open image";
-        bubble.appendChild(i);
+
+      const images = metaImages(metaObj);
+      if (images.length) {
+        const grid = document.createElement("div");
+        grid.className = "attach-grid" + (images.length === 1 ? " one" : "");
+        images.forEach((img) => {
+          const i = document.createElement("img");
+          i.className = "attach chat-image";
+          i.src = "/api/media/" + img;
+          i.alt = "attached image";
+          i.dataset.media = img;
+          i.tabIndex = 0;
+          i.setAttribute("role", "button");
+          i.title = "Open image";
+          grid.appendChild(i);
+        });
+        bubble.appendChild(grid);
+      }
+
+      const docs = metaDocuments(metaObj);
+      if (docs.length) {
+        const wrap = document.createElement("div");
+        wrap.className = "attach-docs";
+        docs.forEach((d) => {
+          const card = document.createElement(d.id ? "a" : "div");
+          card.className = "attach-doc";
+          if (d.id) {
+            card.href = "/vps/media/" + d.id;
+            card.target = "_blank";
+            card.rel = "noopener";
+          }
+          const icon = document.createElement("span");
+          icon.className = "attach-doc-icon";
+          icon.textContent = d.kind === "pdf" ? "PDF" : d.kind === "docx" ? "DOCX" : "FILE";
+          const info = document.createElement("span");
+          info.className = "attach-doc-info";
+          const name = document.createElement("strong");
+          name.textContent = d.name || "Document";
+          const line = document.createElement("small");
+          line.textContent = [String(d.kind || "").toUpperCase(), d.pages ? (d.pages === 1 ? "1 page" : d.pages + " pages") : ""].filter(Boolean).join(" · ");
+          info.append(name, line);
+          card.append(icon, info);
+          wrap.appendChild(card);
+        });
+        bubble.appendChild(wrap);
       }
     } else paint(bubble, text);
     msgs.appendChild(row);
@@ -711,7 +757,7 @@
       msgs.innerHTML = "";
       (data.messages || []).forEach((m) => {
         const mm = metaOf(m.meta);
-        addMessage(m.role, m.content, { id: m.id, image: mm.image });
+        addMessage(m.role, m.content, { id: m.id, ...mm });
       });
       if (!(data.messages || []).length) msgs.innerHTML = '<div class="c2-empty"><h2>Studify</h2><p class="section-sub">Ask anything — or start with:</p></div>';
       loadList($("search").value.trim());
@@ -734,7 +780,7 @@
   $("newChat").onclick = async () => {
     if (streaming && controller) controller.abort();
     chatId = null;
-    clearAttachment();
+    clearAttachments();
     $("input").value = "";
     $("input").style.height = "44px";
     showEmpty();
@@ -760,91 +806,100 @@
 
   /* ---------- attachments ---------- */
   let uploading = false;
+  let addingFiles = false;
+  const MAX_ATTACHMENTS = 4;
 
-  function clearAttachment(revoke = true) {
-    pendingImage = null;
-    $("preview").hidden = true;
-    $("pvBar").style.width = "0%";
-    $("pvName").textContent = "file";
-    $("pvSize").textContent = "";
-    const img = $("previewImg");
-    img.removeAttribute("src");
-    img.alt = "attachment";
-    $("file").value = "";
-    if (revoke && previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+  function formatSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (!n) return "";
+    return n >= 1024 * 1024 ? (n / (1024 * 1024)).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
   }
 
-  function setPreview(src, name, sizeText) {
-    $("previewImg").src = src;
-    $("pvName").textContent = name;
-    $("pvSize").textContent = sizeText;
-    $("pvBar").style.width = "0%";
-    $("preview").hidden = false;
-  }
-
-  function uploadBlob(blob, ext, name) {
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/upload");
-      xhr.setRequestHeader("x-ext", ext);
-      xhr.setRequestHeader("content-type", "application/octet-stream");
-      uploading = true;
-      $("attach").disabled = true;
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) $("pvBar").style.width = Math.round((e.loaded / e.total) * 100) + "%";
-      };
-      xhr.onload = () => {
-        uploading = false;
-        $("attach").disabled = false;
-        try {
-          const data = JSON.parse(xhr.responseText || "{}");
-          if (xhr.status !== 200 || !data.id) return reject(new Error(data.error || "Upload failed"));
-          $("pvBar").style.width = "100%";
-          resolve(data);
-        } catch (err) { reject(err); }
-      };
-      xhr.onerror = () => { uploading = false; $("attach").disabled = false; reject(new Error("Network error")); };
-      xhr.send(blob);
-    });
-  }
-
-  async function pdfToImage(file) {
-    if (!window.pdfjsLib) throw new Error("PDF reader not loaded");
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
-    const buf = await file.arrayBuffer();
-    const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
-    const pages = Math.min(pdf.numPages, 3);
-    const imgs = [];
-    let maxW = 0, totalH = 0;
-
-    for (let n = 1; n <= pages; n++) {
-      const page = await pdf.getPage(n);
-      const viewport = page.getViewport({ scale: 1.6 });
-      const canvas = document.createElement("canvas");
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-      imgs.push(canvas);
-      maxW = Math.max(maxW, canvas.width);
-      totalH += canvas.height;
+  function attachmentStatus(a) {
+    const size = formatSize(a.size);
+    if (a.status === "ready") {
+      if (a.kind === "pdf") return "PDF" + (a.pages ? (a.pages === 1 ? " · 1 page" : " · " + a.pages + " pages") : "") + (size ? " · " + size : "");
+      if (a.kind === "docx") return "DOCX" + (size ? " · " + size : "");
+      return "Image" + (size ? " · " + size : "");
     }
+    if (a.status === "reading") return a.kind === "pdf" ? "Reading PDF..." : a.kind === "docx" ? "Reading DOCX..." : "Preparing...";
+    if (a.status === "uploading") return (a.progress || 0) + "% uploaded";
+    return "Preparing...";
+  }
 
-    const scaleDown = Math.min(1, 3800 / totalH);
-    const out = document.createElement("canvas");
-    out.width = Math.round(maxW * scaleDown);
-    out.height = Math.round(totalH * scaleDown);
-    const ctx = out.getContext("2d");
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, out.width, out.height);
-    let y = 0;
-    imgs.forEach((c) => {
-      const h = c.height * scaleDown;
-      ctx.drawImage(c, 0, y, c.width * scaleDown, h);
-      y += h;
+  function renderAttachments() {
+    const tray = $("attachTray");
+    if (!tray) return;
+    tray.innerHTML = "";
+    tray.hidden = !pendingAttachments.length;
+    pendingAttachments.forEach((a) => {
+      const card = document.createElement("div");
+      card.className = "c2-attach-card";
+      card.dataset.key = a.key;
+
+      const thumb = document.createElement("div");
+      thumb.className = "c2-attach-thumb";
+      if (a.previewUrl) {
+        const img = document.createElement("img");
+        img.src = a.previewUrl;
+        img.alt = "";
+        thumb.appendChild(img);
+      } else {
+        thumb.classList.add("doc-text");
+        thumb.textContent = a.kind === "docx" ? "DOCX" : "FILE";
+      }
+
+      const info = document.createElement("div");
+      info.className = "c2-attach-info";
+      const name = document.createElement("strong");
+      name.textContent = a.name;
+      const status = document.createElement("span");
+      status.textContent = attachmentStatus(a);
+      const bar = document.createElement("div");
+      bar.className = "c2-attach-bar";
+      const fill = document.createElement("i");
+      fill.style.width = a.status === "ready" ? "100%" : (a.progress || 0) + "%";
+      bar.appendChild(fill);
+      info.append(name, status, bar);
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "c2-attach-remove";
+      remove.setAttribute("aria-label", "Remove attachment");
+      remove.textContent = "×";
+      remove.onclick = (e) => { e.stopPropagation(); removeAttachment(a.key); };
+
+      card.append(thumb, info, remove);
+      tray.appendChild(card);
+      a.el = card;
     });
+  }
 
-    const blob = await new Promise((res) => out.toBlob(res, "image/jpeg", 0.85));
-    return { blob, pages: pdf.numPages, used: pages };
+  function updateAttachmentProgress(a, pct) {
+    if (a.status === "ready") return;
+    a.progress = Math.max(a.progress || 0, Math.min(100, Number(pct) || 0));
+    a.status = "uploading";
+    if (!a.el) return;
+    const status = a.el.querySelector(".c2-attach-info span");
+    const fill = a.el.querySelector(".c2-attach-bar i");
+    if (status) status.textContent = attachmentStatus(a);
+    if (fill) fill.style.width = a.progress + "%";
+  }
+
+  function removeAttachment(key) {
+    const i = pendingAttachments.findIndex((a) => a.key === key);
+    if (i === -1) return;
+    const [a] = pendingAttachments.splice(i, 1);
+    if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
+    renderAttachments();
+  }
+
+  function clearAttachments() {
+    pendingAttachments.forEach((a) => { if (a.previewUrl) URL.revokeObjectURL(a.previewUrl); });
+    pendingAttachments = [];
+    renderAttachments();
+    if ($("file")) $("file").value = "";
+    if ($("cameraFile")) $("cameraFile").value = "";
   }
 
   function imageExt(file) {
@@ -878,104 +933,231 @@
     }
   }
 
-  async function handleFile(f) {
-    if (!f) return;
-    if (uploading) return UI.toast("Still uploading...");
-    const isImage = String(f.type || "").startsWith("image/");
-    const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
+  async function readPdf(file) {
+    if (!window.pdfjsLib) throw new Error("PDF reader not loaded");
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+    const buf = await file.arrayBuffer();
+    const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+    const imagePages = Math.min(pdf.numPages, 3);
+    const textPages = Math.min(pdf.numPages, 40);
+    const imgs = [];
+    let maxW = 0, totalH = 0;
+    const textParts = [];
 
-    if (!isImage && !isPdf) return UI.toast("Only JPG, PNG, WebP or PDF");
-    if (isPdf && f.size > 10 * 1024 * 1024) return UI.toast("PDF must be under 10 MB");
-    if (isImage && f.size > 20 * 1024 * 1024) return UI.toast("Image is too large");
+    for (let n = 1; n <= textPages; n++) {
+      const page = await pdf.getPage(n);
+      if (n <= imagePages) {
+        const viewport = page.getViewport({ scale: 1.6 });
+        const canvas = document.createElement("canvas");
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+        imgs.push(canvas);
+        maxW = Math.max(maxW, canvas.width);
+        totalH += canvas.height;
+      }
+      if (textParts.join(" ").length < 20000) {
+        const content = await page.getTextContent();
+        const pageText = content.items.map((it) => it.str).join(" ").replace(/\s+/g, " ").trim();
+        if (pageText) textParts.push("Page " + n + ": " + pageText);
+      }
+      if (n >= imagePages && textParts.join(" ").length >= 20000) break;
+    }
+
+    const scaleDown = Math.min(1, 3800 / Math.max(1, totalH));
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(maxW * scaleDown));
+    out.height = Math.max(1, Math.round(totalH * scaleDown));
+    const ctx = out.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, out.width, out.height);
+    let y = 0;
+    imgs.forEach((c) => {
+      const h = c.height * scaleDown;
+      ctx.drawImage(c, 0, y, c.width * scaleDown, h);
+      y += h;
+    });
+    const blob = await new Promise((res) => out.toBlob(res, "image/jpeg", 0.85));
+    return { blob, pages: pdf.numPages, used: imagePages, text: textParts.join("\n\n").slice(0, 20000) };
+  }
+
+  async function docxToText(file) {
+    if (!window.mammoth) throw new Error("DOCX reader not loaded");
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await window.mammoth.extractRawText({ arrayBuffer });
+    return String(result.value || "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 20000);
+  }
+
+  function uploadBlob(blob, ext, name, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/upload");
+      xhr.setRequestHeader("x-ext", ext);
+      xhr.setRequestHeader("content-type", "application/octet-stream");
+      uploading = true;
+      if ($("attach")) $("attach").disabled = true;
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+      };
+      xhr.onload = () => {
+        uploading = false;
+        if ($("attach")) $("attach").disabled = false;
+        try {
+          const data = JSON.parse(xhr.responseText || "{}");
+          if (xhr.status !== 200 || !data.id) return reject(new Error(data.error || "Upload failed"));
+          if (onProgress) onProgress(100);
+          resolve(data);
+        } catch (err) { reject(err); }
+      };
+      xhr.onerror = () => {
+        uploading = false;
+        if ($("attach")) $("attach").disabled = false;
+        reject(new Error("Network error"));
+      };
+      xhr.send(blob);
+    });
+  }
+
+  async function addAttachment(file) {
+    if (!file) return;
+    const isImage = String(file.type || "").startsWith("image/");
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+    const isDocx = file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || /\.docx$/i.test(file.name || "");
+    if (!isImage && !isPdf && !isDocx) return UI.toast("Only images, PDF or DOCX are supported");
+    if ((isPdf || isDocx) && file.size > 10 * 1024 * 1024) return UI.toast("Document must be under 10 MB");
+    if (isImage && file.size > 20 * 1024 * 1024) return UI.toast("Image is too large");
+
+    const a = {
+      key: crypto.randomUUID(),
+      kind: isPdf ? "pdf" : isDocx ? "docx" : "image",
+      name: file.name || (isPdf ? "document.pdf" : isDocx ? "document.docx" : "image.jpg"),
+      size: file.size,
+      previewUrl: "",
+      mediaId: "",
+      fileId: "",
+      text: "",
+      pages: isPdf ? 0 : 1,
+      status: "reading",
+      progress: 0,
+      el: null,
+    };
+    pendingAttachments.push(a);
+    renderAttachments();
 
     try {
-      let blob = f;
-      let ext = isImage ? imageExt(f) : "jpg";
-      let label = f.name || (isImage ? "camera.jpg" : "file.pdf");
-      let size = (f.size / 1024).toFixed(0) + " KB";
-
-      // Camera photos and large screenshots are resized before upload.
-      if (isImage && (!ext || f.size > 4.5 * 1024 * 1024)) {
-        const small = await shrinkImage(f);
-        if (small) {
-          blob = small;
-          ext = "jpg";
-          label = (f.name || "camera").replace(/\.[^.]+$/, "") + ".jpg";
-          size = (blob.size / 1024).toFixed(0) + " KB";
+      if (isImage) {
+        let blob = file;
+        let ext = imageExt(file);
+        if (!ext || file.size > 4.5 * 1024 * 1024) {
+          const small = await shrinkImage(file);
+          if (small) {
+            blob = small;
+            ext = "jpg";
+            a.name = (file.name || "camera").replace(/\.[^.]+$/, "") + ".jpg";
+          }
         }
+        if (!ext) throw new Error("Use a JPG, PNG or WebP image");
+        if (blob.size > 5 * 1024 * 1024) throw new Error("Image must be under 5 MB");
+        a.previewUrl = URL.createObjectURL(blob);
+        a.size = blob.size;
+        a.status = "uploading";
+        renderAttachments();
+        const data = await uploadBlob(blob, ext, a.name, (pct) => updateAttachmentProgress(a, pct));
+        a.mediaId = data.id;
+      } else if (isPdf) {
+        const r = await readPdf(file);
+        a.pages = r.pages;
+        a.text = r.text;
+        a.previewUrl = URL.createObjectURL(r.blob);
+        a.size = file.size;
+        a.status = "uploading";
+        renderAttachments();
+        const fileData = await uploadBlob(file, "pdf", a.name, (pct) => updateAttachmentProgress(a, Math.min(50, Math.round(pct / 2))));
+        a.fileId = fileData.id;
+        const imgData = await uploadBlob(r.blob, "jpg", a.name.replace(/\.[^.]+$/, "") + "-pages.jpg", (pct) => updateAttachmentProgress(a, 50 + Math.round(pct / 2)));
+        a.mediaId = imgData.id;
+      } else {
+        const text = await docxToText(file);
+        a.text = text;
+        a.size = file.size;
+        a.status = "uploading";
+        renderAttachments();
+        const data = await uploadBlob(file, "docx", a.name, (pct) => updateAttachmentProgress(a, pct));
+        a.fileId = data.id;
       }
-      if (!ext) return UI.toast("Use a JPG, PNG or WebP image");
-      if (isImage && blob.size > 5 * 1024 * 1024) return UI.toast("Image must be under 5 MB");
-
-      if (isPdf) {
-        UI.toast("Reading PDF...");
-        const r = await pdfToImage(f);
-        blob = r.blob;
-        ext = "jpg";
-        label = (f.name || "document.pdf") + " - " + r.used + " page" + (r.used > 1 ? "s" : "");
-        size = (blob.size / 1024).toFixed(0) + " KB";
-      }
-      if (blob.size > 5 * 1024 * 1024) return UI.toast("Attachment must be under 5 MB");
-
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      previewUrl = URL.createObjectURL(blob);
-      setPreview(previewUrl, label, size);
-
-      const data = await uploadBlob(blob, ext, label);
-      pendingImage = data.id;
-      UI.toast(isPdf ? "Document attached - pages sent as images" : "Image attached");
+      a.status = "ready";
+      a.progress = 100;
+      renderAttachments();
     } catch (e) {
-      clearAttachment();
+      const i = pendingAttachments.findIndex((x) => x.key === a.key);
+      if (i !== -1) pendingAttachments.splice(i, 1);
+      if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
+      renderAttachments();
       UI.toast(e.message || "Could not attach file");
     }
   }
 
-  function pastedFile(e) {
+  async function addFiles(files) {
+    const list = Array.from(files || []).filter(Boolean);
+    if (!list.length) return;
+    if (addingFiles) return UI.toast("Wait for the current attachments to finish");
+    addingFiles = true;
+    try {
+      const room = Math.max(0, MAX_ATTACHMENTS - pendingAttachments.length);
+      if (!room) return UI.toast("You can attach up to 4 images or documents");
+      const take = list.slice(0, room);
+      if (list.length > room) UI.toast("You can attach up to 4 images or documents");
+      for (const f of take) await addAttachment(f);
+    } finally {
+      addingFiles = false;
+    }
+  }
+
+  function pastedFiles(e) {
     const dt = e.clipboardData;
-    if (!dt) return null;
-    if (dt.files && dt.files.length) return dt.files[0];
+    if (!dt) return [];
+    if (dt.files && dt.files.length) return Array.from(dt.files);
+    const out = [];
     for (const item of dt.items || []) {
       if (item.kind !== "file") continue;
       const f = item.getAsFile();
-      if (f) return f;
+      if (f) out.push(f);
     }
-    return null;
+    return out;
   }
 
   $("attach").onclick = () => $("file").click();
   $("file").addEventListener("change", (e) => {
-    const f = e.target.files && e.target.files[0];
+    const files = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = "";
-    handleFile(f);
+    addFiles(files);
   });
 
   if ($("camera")) $("camera").onclick = () => $("cameraFile").click();
   if ($("cameraFile")) {
     $("cameraFile").addEventListener("change", (e) => {
-      const f = e.target.files && e.target.files[0];
+      const files = e.target.files ? Array.from(e.target.files) : [];
       e.target.value = "";
-      handleFile(f);
+      addFiles(files);
     });
   }
 
   const chatInput = $("input");
   chatInput.addEventListener("paste", (e) => {
-    const f = pastedFile(e);
-    if (!f) return;
+    const files = pastedFiles(e);
+    if (!files.length) return;
     e.preventDefault();
-    handleFile(f);
+    addFiles(files);
   });
   document.addEventListener("paste", (e) => {
     if (e.defaultPrevented) return;
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-    const f = pastedFile(e);
-    if (!f) return;
+    const files = pastedFiles(e);
+    if (!files.length) return;
     e.preventDefault();
-    handleFile(f);
+    addFiles(files);
   });
-
-  $("clearImg").onclick = () => clearAttachment();
 
   /* drag and drop */
   (function () {
@@ -988,8 +1170,8 @@
       e.preventDefault();
       depth = 0;
       zone.classList.remove("on");
-      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      handleFile(f);
+      const files = e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+      addFiles(files);
     });
   })();
 
@@ -997,27 +1179,30 @@
   async function send(text, action, regenerate) {
     if (streaming) return;
     const content = (text || "").trim();
-    const image = pendingImage;
-    if (uploading) return UI.toast("Wait for the upload to finish");
-    if (!content && !image && !regenerate) return;
+    if (uploading || pendingAttachments.some((a) => a.status !== "ready")) {
+      return UI.toast("Wait for the attachments to finish");
+    }
+    const snapshot = pendingAttachments.map((a) => ({ ...a }));
+    const images = snapshot.filter((a) => a.kind === "image" && a.mediaId).map((a) => a.mediaId);
+    const documents = snapshot.filter((a) => a.kind === "pdf" || a.kind === "docx").map((a) => ({
+      id: a.fileId || "",
+      mediaId: a.mediaId || "",
+      name: a.name,
+      kind: a.kind,
+      pages: a.pages || 0,
+      text: a.text || "",
+    }));
+    const attachmentCount = snapshot.length;
+    const hadAttachments = attachmentCount > 0;
+    if (!content && !hadAttachments && !regenerate) return;
 
     await ensureChat();
     let userRow = null;
     if (!regenerate) {
-      const attachSrc = image ? "/api/media/" + image : null;
-      userRow = addMessage("user", content || "Image attached");
-      if (attachSrc) {
-        const img = document.createElement("img");
-        img.className = "attach chat-image";
-        img.src = attachSrc;
-        img.alt = "attached image";
-        img.dataset.media = image || "";
-        img.tabIndex = 0;
-        img.setAttribute("role", "button");
-        img.title = "Open image";
-        userRow.bubble.appendChild(img);
-      }
-      clearAttachment();
+      const userMeta = { images, documents };
+      const fallback = documents.length ? (images.length ? "Attached files" : "Document attached") : "Image attached";
+      userRow = addMessage("user", content || (hadAttachments ? fallback : ""), userMeta);
+      clearAttachments();
     }
 
     const t = typingBubble();
@@ -1041,7 +1226,7 @@
         headers: { "content-type": "application/json" },
         credentials: "same-origin",
         signal: ac.signal,
-        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, image: image || "" }),
+        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, images, documents }),
       });
 
       const ctype = res.headers.get("content-type") || "";
@@ -1137,7 +1322,7 @@
       sendBtn.setAttribute("aria-label", "Send");
       sendBtn.classList.remove("stop");
       if (t.isConnected) t.remove();
-      if (image) loadImages();
+      if (hadAttachments) loadImages();
       if (!handled && (!row || !full)) {
         if (row && bubble) {
           full = "No answer came back. Try again.";
