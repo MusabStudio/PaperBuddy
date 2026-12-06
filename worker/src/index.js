@@ -1015,8 +1015,8 @@ async function handleApi(req, env, url) {
     const body = await req.json().catch(() => ({}));
     const avatar = String(body.avatar || "");
     const frame = String(body.frame || "");
-    if (avatar && !/^avatar-(0[1-9]|1[0-6])$/.test(avatar)) return bad("Unknown avatar.", 400);
-    if (frame && !/^frame-(0[1-9]|1[0-9]|2[0-6])$/.test(frame)) return bad("Unknown frame.", 400);
+    if (avatar && !/^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(avatar)) return bad("Unknown avatar.", 400);
+    if (frame && !/^frame-(0[1-9]|[1-3][0-9]|40)$/.test(frame)) return bad("Unknown frame.", 400);
     await env.DB.prepare("UPDATE users SET avatar = ?, frame = ? WHERE id = ?")
       .bind(avatar, frame, user.id).run();
     return json({ ok: true, avatar, frame });

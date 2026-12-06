@@ -125,13 +125,15 @@
   }
 
   function avatarMarkup(user, extraClass) {
-    const avatar = user && /^avatar-(0[1-9]|1[0-6])$/.test(String(user.avatar || "")) ? user.avatar : "";
-    const frame = user && /^frame-(0[1-9]|1[0-9]|2[0-6])$/.test(String(user.frame || "")) ? user.frame : "";
+    const avatar = user && /^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.avatar || "")) ? user.avatar : "";
+    const frame = user && /^frame-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.frame || "")) ? user.frame : "";
     const initial = esc(((user && user.name ? user.name[0] : "S") || "S").toUpperCase());
     const src = avatar ? "/assets/avatars/" + avatar + ".png" : "";
-    const cls = "avatar-frame" + (frame ? " " + frame : "") + (extraClass ? " " + extraClass : "");
-    const inner = src ? `<img src="${src}" alt="">` : `<span class="avatar-fallback">${initial}</span>`;
-    return `<span class="${cls}">${inner}</span>`;
+    const deco = frame ? "/assets/decorations/deco-" + frame.slice(6) + ".png" : "";
+    const img = src ? `<img class="avatar-img" src="${src}" alt="">` : `<span class="avatar-fallback">${initial}</span>`;
+    const overlay = deco ? `<img class="avatar-deco" src="${deco}" alt="">` : "";
+    const cls = "avatar-frame" + (extraClass ? " " + extraClass : "");
+    return `<span class="${cls}">${img}${overlay}</span>`;
   }
 
   async function paintAuth() {

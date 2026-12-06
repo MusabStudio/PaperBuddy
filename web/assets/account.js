@@ -20,18 +20,61 @@
   ];
 
 
-  const AVATARS = Array.from({ length: 16 }, (_, i) => `avatar-${String(i + 1).padStart(2, "0")}`);
-  const FRAMES = Array.from({ length: 26 }, (_, i) => `frame-${String(i + 1).padStart(2, "0")}`);
+  const AVATARS = Array.from({ length: 40 }, (_, i) => `avatar-${String(i + 1).padStart(2, "0")}`);
+  const FRAMES = Array.from({ length: 40 }, (_, i) => `frame-${String(i + 1).padStart(2, "0")}`);
   const FRAME_NAMES = [
-    "Gold", "Rose", "Neon", "Galaxy", "Emerald", "Flame", "Ice", "Rainbow",
-    "Silver", "Rose gold", "Violet", "Teal", "Sunset", "Mint", "Lavender", "Crimson",
-    "Candy", "Lime", "Midnight", "Pearl", "Peach", "Ocean", "Bubblegum", "Forest",
-    "Royal", "Holographic"
+    "Disco",
+    "Flower Checkpoint",
+    "Cursedjelly Checkpoint",
+    "Moon Checkpoint",
+    "Fireplace",
+    "Moon Checkpoint2",
+    "Trick Ghost",
+    "Pink Flowers",
+    "Ice Cream Frog",
+    "Gold Laurel Wreath",
+    "Freezer Bunny Lovebug",
+    "Angel",
+    "Rose Bearer Pink",
+    "Rose Bearer Blue",
+    "Ring Of Roses Red",
+    "Flame",
+    "Cyber Katana",
+    "Hugh The Rainbow",
+    "Lovestruck",
+    "Jelly",
+    "Shy In Love",
+    "Demon",
+    "Heart To Heart",
+    "Crystal Elk",
+    "Aim For Love",
+    "Ring Of Roses Blue",
+    "Starlight Revolver",
+    "Midnight Sorceress",
+    "Neon Spike Choker",
+    "Owlbear Cub Snowy",
+    "Neon Spike Choker Black",
+    "Jelly Bear",
+    "Shadow",
+    "Sakura Scholar",
+    "Firecrackers",
+    "Skully Charms",
+    "In Love",
+    "Mischievous Kitties Hearts",
+    "Starry Eyed",
+    "Sakura Warrior"
   ];
 
   function avatarSrc(user) {
-    const id = user && /^avatar-(0[1-9]|1[0-6])$/.test(String(user.avatar || "")) ? user.avatar : "avatar-01";
+    const id = user && /^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.avatar || "")) ? user.avatar : "avatar-01";
     return "/assets/avatars/" + id + ".png";
+  }
+
+
+  function framePreview(user, id) {
+    const src = avatarSrc(user);
+    const thumb = id ? `/assets/decorations/thumb-${id.slice(6)}.png` : "";
+    return `<span class="avatar-frame"><img class="avatar-img" src="${src}" alt="">${thumb ? `<img class="avatar-deco" src="${thumb}" alt="">` : ""}</span>`;
   }
 
   function renderCustomize(user) {
@@ -41,20 +84,29 @@
     const src = avatarSrc(user);
     grid.innerHTML = AVATARS.map((id, i) => `
       <button class="avatar-option${user.avatar === id ? " on" : ""}" data-avatar="${id}" type="button" title="Avatar ${i + 1}">
-        <span class="avatar-frame"><img src="/assets/avatars/${id}.png" alt=""></span>
+        ${window.UI.avatarMarkup({ ...user, avatar: id, frame: "" })}
         <small>${i + 1}</small>
       </button>`).join("");
     frames.innerHTML = `
       <button class="frame-option${!user.frame ? " on" : ""}" data-frame="" type="button">
-        <span class="avatar-frame"><img src="${src}" alt=""></span><small>None</small>
+        ${framePreview(user, "")}<small>None</small>
       </button>` +
       FRAMES.map((id, i) => `
       <button class="frame-option${user.frame === id ? " on" : ""}" data-frame="${id}" type="button" title="${FRAME_NAMES[i]}">
-        <span class="avatar-frame ${id}"><img src="${src}" alt=""></span><small>${FRAME_NAMES[i]}</small>
+        ${framePreview(user, id)}<small>${FRAME_NAMES[i]}</small>
       </button>`).join("");
 
     grid.querySelectorAll("[data-avatar]").forEach((b) => {
       b.onclick = () => saveProfile({ avatar: b.dataset.avatar });
+    });
+
+    frames.querySelectorAll(".frame-option[data-frame]").forEach((b) => {
+      const id = b.dataset.frame;
+      const deco = b.querySelector(".avatar-deco");
+      if (!id || !deco) return;
+      const thumb = deco.getAttribute("src");
+      b.addEventListener("mouseenter", () => { deco.src = `/assets/decorations/deco-${id.slice(6)}.png`; });
+      b.addEventListener("mouseleave", () => { deco.src = thumb; });
     });
     frames.querySelectorAll("[data-frame]").forEach((b) => {
       b.onclick = () => saveProfile({ frame: b.dataset.frame });

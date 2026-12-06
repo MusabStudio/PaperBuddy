@@ -1,0 +1,402 @@
+[
+  {
+    "id": "frame-01",
+    "file": "deco-01.png",
+    "source": "disco.png",
+    "label": "Disco",
+    "width": 561,
+    "height": 561,
+    "frames": 6,
+    "alpha": true
+  },
+  {
+    "id": "frame-02",
+    "file": "deco-02.png",
+    "source": "flower_checkpoint.png",
+    "label": "Flower Checkpoint",
+    "width": 561,
+    "height": 561,
+    "frames": 12,
+    "alpha": true
+  },
+  {
+    "id": "frame-03",
+    "file": "deco-03.png",
+    "source": "cursedjelly_checkpoint.png",
+    "label": "Cursedjelly Checkpoint",
+    "width": 561,
+    "height": 561,
+    "frames": 7,
+    "alpha": true
+  },
+  {
+    "id": "frame-04",
+    "file": "deco-04.png",
+    "source": "moon_checkpoint.png",
+    "label": "Moon Checkpoint",
+    "width": 561,
+    "height": 561,
+    "frames": 9,
+    "alpha": true
+  },
+  {
+    "id": "frame-05",
+    "file": "deco-05.png",
+    "source": "fireplace.png",
+    "label": "Fireplace",
+    "width": 561,
+    "height": 561,
+    "frames": 27,
+    "alpha": true
+  },
+  {
+    "id": "frame-06",
+    "file": "deco-06.png",
+    "source": "moon_checkpoint2.png",
+    "label": "Moon Checkpoint2",
+    "width": 768,
+    "height": 768,
+    "frames": 8,
+    "alpha": true
+  },
+  {
+    "id": "frame-07",
+    "file": "deco-07.png",
+    "source": "trick_ghost.png",
+    "label": "Trick Ghost",
+    "width": 288,
+    "height": 288,
+    "frames": 1,
+    "alpha": true
+  },
+  {
+    "id": "frame-08",
+    "file": "deco-08.png",
+    "source": "pink_flowers.png",
+    "label": "Pink Flowers",
+    "width": 768,
+    "height": 768,
+    "frames": 1,
+    "alpha": true
+  },
+  {
+    "id": "frame-09",
+    "file": "deco-09.png",
+    "source": "ice_cream_frog.png",
+    "label": "Ice Cream Frog",
+    "width": 288,
+    "height": 288,
+    "frames": 26,
+    "alpha": true
+  },
+  {
+    "id": "frame-10",
+    "file": "deco-10.png",
+    "source": "gold_laurel_wreath.png",
+    "label": "Gold Laurel Wreath",
+    "width": 288,
+    "height": 288,
+    "frames": 27,
+    "alpha": true
+  },
+  {
+    "id": "frame-11",
+    "file": "deco-11.png",
+    "source": "freezer_bunny_lovebug.png",
+    "label": "Freezer Bunny Lovebug",
+    "width": 288,
+    "height": 288,
+    "frames": 60,
+    "alpha": true
+  },
+  {
+    "id": "frame-12",
+    "file": "deco-12.png",
+    "source": "angel.png",
+    "label": "Angel",
+    "width": 288,
+    "height": 288,
+    "frames": 42,
+    "alpha": true
+  },
+  {
+    "id": "frame-13",
+    "file": "deco-13.png",
+    "source": "rose_bearer_pink.png",
+    "label": "Rose Bearer Pink",
+    "width": 288,
+    "height": 288,
+    "frames": 20,
+    "alpha": true
+  },
+  {
+    "id": "frame-14",
+    "file": "deco-14.png",
+    "source": "rose_bearer_blue.png",
+    "label": "Rose Bearer Blue",
+    "width": 288,
+    "height": 288,
+    "frames": 71,
+    "alpha": true
+  },
+  {
+    "id": "frame-15",
+    "file": "deco-15.png",
+    "source": "ring_of_roses_red.png",
+    "label": "Ring Of Roses Red",
+    "width": 288,
+    "height": 288,
+    "frames": 73,
+    "alpha": true
+  },
+  {
+    "id": "frame-16",
+    "file": "deco-16.png",
+    "source": "flame.png",
+    "label": "Flame",
+    "width": 561,
+    "height": 561,
+    "frames": 6,
+    "alpha": true
+  },
+  {
+    "id": "frame-17",
+    "file": "deco-17.png",
+    "source": "cyber_katana.png",
+    "label": "Cyber Katana",
+    "width": 288,
+    "height": 288,
+    "frames": 60,
+    "alpha": true
+  },
+  {
+    "id": "frame-18",
+    "file": "deco-18.png",
+    "source": "hugh_the_rainbow.png",
+    "label": "Hugh The Rainbow",
+    "width": 288,
+    "height": 288,
+    "frames": 60,
+    "alpha": true
+  },
+  {
+    "id": "frame-19",
+    "file": "deco-19.png",
+    "source": "lovestruck.png",
+    "label": "Lovestruck",
+    "width": 288,
+    "height": 288,
+    "frames": 42,
+    "alpha": true
+  },
+  {
+    "id": "frame-20",
+    "file": "deco-20.png",
+    "source": "jelly.png",
+    "label": "Jelly",
+    "width": 768,
+    "height": 768,
+    "frames": 3,
+    "alpha": true
+  },
+  {
+    "id": "frame-21",
+    "file": "deco-21.png",
+    "source": "shy_in_love.png",
+    "label": "Shy In Love",
+    "width": 288,
+    "height": 288,
+    "frames": 44,
+    "alpha": true
+  },
+  {
+    "id": "frame-22",
+    "file": "deco-22.png",
+    "source": "demon.png",
+    "label": "Demon",
+    "width": 768,
+    "height": 768,
+    "frames": 1,
+    "alpha": true
+  },
+  {
+    "id": "frame-23",
+    "file": "deco-23.png",
+    "source": "heart_to_heart.png",
+    "label": "Heart To Heart",
+    "width": 288,
+    "height": 288,
+    "frames": 74,
+    "alpha": true
+  },
+  {
+    "id": "frame-24",
+    "file": "deco-24.png",
+    "source": "crystal_elk.png",
+    "label": "Crystal Elk",
+    "width": 288,
+    "height": 288,
+    "frames": 33,
+    "alpha": true
+  },
+  {
+    "id": "frame-25",
+    "file": "deco-25.png",
+    "source": "aim_for_love.png",
+    "label": "Aim For Love",
+    "width": 288,
+    "height": 288,
+    "frames": 63,
+    "alpha": true
+  },
+  {
+    "id": "frame-26",
+    "file": "deco-26.png",
+    "source": "ring_of_roses_blue.png",
+    "label": "Ring Of Roses Blue",
+    "width": 288,
+    "height": 288,
+    "frames": 78,
+    "alpha": true
+  },
+  {
+    "id": "frame-27",
+    "file": "deco-27.png",
+    "source": "starlight_revolver.png",
+    "label": "Starlight Revolver",
+    "width": 288,
+    "height": 288,
+    "frames": 66,
+    "alpha": true
+  },
+  {
+    "id": "frame-28",
+    "file": "deco-28.png",
+    "source": "midnight_sorceress.png",
+    "label": "Midnight Sorceress",
+    "width": 288,
+    "height": 288,
+    "frames": 36,
+    "alpha": true
+  },
+  {
+    "id": "frame-29",
+    "file": "deco-29.png",
+    "source": "neon_spike_choker.png",
+    "label": "Neon Spike Choker",
+    "width": 288,
+    "height": 288,
+    "frames": 60,
+    "alpha": true
+  },
+  {
+    "id": "frame-30",
+    "file": "deco-30.png",
+    "source": "owlbear_cub_snowy.png",
+    "label": "Owlbear Cub Snowy",
+    "width": 288,
+    "height": 288,
+    "frames": 60,
+    "alpha": true
+  },
+  {
+    "id": "frame-31",
+    "file": "deco-31.png",
+    "source": "neon_spike_choker_black.png",
+    "label": "Neon Spike Choker Black",
+    "width": 288,
+    "height": 288,
+    "frames": 60,
+    "alpha": true
+  },
+  {
+    "id": "frame-32",
+    "file": "deco-32.png",
+    "source": "jelly_bear.png",
+    "label": "Jelly Bear",
+    "width": 288,
+    "height": 288,
+    "frames": 44,
+    "alpha": true
+  },
+  {
+    "id": "frame-33",
+    "file": "deco-33.png",
+    "source": "shadow.png",
+    "label": "Shadow",
+    "width": 288,
+    "height": 288,
+    "frames": 72,
+    "alpha": true
+  },
+  {
+    "id": "frame-34",
+    "file": "deco-34.png",
+    "source": "sakura_scholar.png",
+    "label": "Sakura Scholar",
+    "width": 288,
+    "height": 288,
+    "frames": 50,
+    "alpha": true
+  },
+  {
+    "id": "frame-35",
+    "file": "deco-35.png",
+    "source": "firecrackers.png",
+    "label": "Firecrackers",
+    "width": 288,
+    "height": 288,
+    "frames": 60,
+    "alpha": true
+  },
+  {
+    "id": "frame-36",
+    "file": "deco-36.png",
+    "source": "skully_charms.png",
+    "label": "Skully Charms",
+    "width": 288,
+    "height": 288,
+    "frames": 60,
+    "alpha": true
+  },
+  {
+    "id": "frame-37",
+    "file": "deco-37.png",
+    "source": "in_love.png",
+    "label": "In Love",
+    "width": 288,
+    "height": 288,
+    "frames": 115,
+    "alpha": true
+  },
+  {
+    "id": "frame-38",
+    "file": "deco-38.png",
+    "source": "mischievous_kitties_hearts.png",
+    "label": "Mischievous Kitties Hearts",
+    "width": 288,
+    "height": 288,
+    "frames": 60,
+    "alpha": true
+  },
+  {
+    "id": "frame-39",
+    "file": "deco-39.png",
+    "source": "starry_eyed.png",
+    "label": "Starry Eyed",
+    "width": 288,
+    "height": 288,
+    "frames": 121,
+    "alpha": true
+  },
+  {
+    "id": "frame-40",
+    "file": "deco-40.png",
+    "source": "sakura_warrior.png",
+    "label": "Sakura Warrior",
+    "width": 288,
+    "height": 288,
+    "frames": 60,
+    "alpha": true
+  }
+]

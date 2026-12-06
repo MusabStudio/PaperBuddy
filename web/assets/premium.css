@@ -1238,3 +1238,17 @@ html { color-scheme: light; }
 [data-theme="dark"] .frame-option.on { background: #2a2413; border-color: #ffb703; }
 .avatar-option .avatar-frame,
 .frame-option .avatar-frame { pointer-events: none; }
+
+
+/* Discord-style decoration overlay */
+.avatar-frame .avatar-deco {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  z-index: 3;
+  pointer-events: none;
+}
+.avatar-frame::before,
+.avatar-frame::after { display: none !important; }

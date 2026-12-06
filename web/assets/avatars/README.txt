@@ -1,8 +1,12 @@
-PaperBuddy cartoon avatars
-==========================
+PaperBuddy avatar + decoration assets
+=====================================
 
-Generated with DiceBear Avataaars (https://www.dicebear.com/styles/avataaars/).
-Avataaars artwork by Pablo Stanley, free for personal and commercial use.
-The PNG files are stored locally; the site does not call DiceBear at runtime.
+Avatars and decorations come from:
+https://github.com/iiiidev/discord-avatar-decorations
 
-Files: avatar-01.png ... avatar-16.png (256x256).
+Source folders:
+  public/avatars      -> avatar-01.png ... avatar-40.png
+  public/decorations  -> deco-01.png ... deco-40.png
+
+Only 40 of each were copied. The site stores them locally and does not call
+GitHub at runtime. Original filenames are listed in manifest.json.
