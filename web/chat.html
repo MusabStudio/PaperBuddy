@@ -953,9 +953,96 @@
       .c2-item { max-width: calc(100% - 52px); }
     }
 
+
+    /* ===== full-page chat, hover tools, Resources dropdown ===== */
+    body.chat-page { overflow: hidden; padding-bottom: 0; }
+    body.chat-page .c2 {
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      height: calc(100dvh - var(--topbar-h, 66px));
+      min-height: 0;
+    }
+    body.chat-page .c2-side {
+      border-radius: 0;
+      border-left: 0;
+      border-top: 0;
+      border-bottom: 0;
+    }
+    body.chat-page .c2-main {
+      border-radius: 0;
+      border-top: 0;
+      border-bottom: 0;
+      border-right: 0;
+    }
+    body.chat-page .c2-msgs { flex: 1; min-height: 0; }
+
+    .c2-tools {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .15s ease;
+    }
+    .c2-item-row:hover .c2-tools,
+    .c2-item-row:focus-within .c2-tools {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    @media (hover: none), (pointer: coarse) {
+      .c2-tools { opacity: 1; pointer-events: auto; }
+    }
+
+    .c2-resources-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 9px 10px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: #41506a;
+      font: inherit;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .c2-resources-btn:hover { background: #eef3ff; }
+    .c2-resources-icon { width: 18px; text-align: center; font-size: 14px; }
+    .c2-resources-btn .chev { margin-left: auto; transition: transform .2s; }
+    .c2-resources-btn.open .chev { transform: rotate(180deg); }
+    .c2-resources-list {
+      display: grid;
+      gap: 1px;
+      padding: 1px 0 5px 12px;
+    }
+    .c2-resources-list[hidden] { display: none; }
+    .c2-resources-list a {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      color: #41506a;
+      text-decoration: none;
+      font-size: 12.5px;
+      line-height: 1.2;
+    }
+    .c2-resources-list a:hover { background: #eef3ff; }
+    .c2-resources-list a span { width: 17px; text-align: center; }
+
+    [data-theme="dark"] .c2-resources-btn { color: #c7d6ec; }
+    [data-theme="dark"] .c2-resources-btn:hover { background: #17263d; }
+    [data-theme="dark"] .c2-resources-list a { color: #c7d6ec; }
+    [data-theme="dark"] .c2-resources-list a:hover { background: #17263d; }
+
+    @media (max-width: 860px) {
+      body.chat-page .c2 { height: calc(100dvh - var(--topbar-h, 56px)); }
+    }
+
   </style>
 </head>
-<body>
+<body class="chat-page">
   <header class="topbar">
     <a class="brand" href="index.html"><span class="logo">S</span><div><div class="brand-title">Studify</div><div class="brand-sub">AI study assistant</div></div></a>
     <nav>
@@ -996,12 +1083,18 @@
         <input class="c2-search" id="search" placeholder="Search chats" autocomplete="off">
       </div>
 
-      <nav class="c2-links" aria-label="Study tools">
+      <button class="c2-resources-btn" id="resourcesBtn" type="button" aria-expanded="false">
+        <span class="c2-resources-icon">▦</span><span>Resources</span><span class="chev">⌄</span>
+      </button>
+      <div class="c2-resources-list" id="resourcesList" hidden>
         <a href="library.html"><span>📚</span> Library</a>
         <a href="papers.html"><span>📄</span> Papers</a>
-        <a href="practice.html"><span>✍️</span> Practice</a>
         <a href="formula.html"><span>∑</span> Formula sheet</a>
-      </nav>
+        <a href="practice.html"><span>✍️</span> Practice test</a>
+        <a href="practice-any.html"><span>🎯</span> Practice sets</a>
+        <a href="flashcards.html"><span>🧠</span> Flashcards</a>
+        <a href="glossary.html"><span>📖</span> Glossary</a>
+      </div>
 
       <button class="c2-recents-toggle" id="recentsToggle" type="button" aria-expanded="true">
         <span>Recents</span><span class="chev">⌄</span>
@@ -1056,15 +1149,7 @@
       </div>
 
       <div class="c2-composer-wrap">
-        <div class="c2-res-menu" id="resMenu" hidden>
-          <button type="button" data-res="attach"><span>📎</span> Attach image or PDF</button>
-          <a href="library.html"><span>📚</span> Library</a>
-          <a href="papers.html"><span>📄</span> Papers</a>
-          <a href="formula.html"><span>∑</span> Formula sheet</a>
-          <a href="practice.html"><span>✍️</span> Practice test</a>
-          <a href="practice-any.html"><span>🎯</span> Practice sets</a>
-          <a href="flashcards.html"><span>🧠</span> Flashcards</a>
-        </div>
+
         <form class="c2-composer" id="form">
           <button class="attach-btn" id="attach" type="button" title="Add an image or PDF" aria-label="Add an image or PDF">+</button>
           <input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden>

@@ -674,7 +674,7 @@
     }
   }
 
-  /* the + button opens the resource menu; see handlers below */
+  $("attach").onclick = () => $("file").click();
   $("file").addEventListener("change", (e) => {
     const f = e.target.files && e.target.files[0];
     e.target.value = "";
@@ -874,26 +874,6 @@
 
 
 
-  /* ---------- resource menu ---------- */
-  const resMenu = $("resMenu");
-  const attachBtn = $("attach");
-  if (resMenu && attachBtn) {
-    attachBtn.onclick = (e) => {
-      e.stopPropagation();
-      resMenu.hidden = !resMenu.hidden;
-    };
-    const attachItem = resMenu.querySelector('[data-res="attach"]');
-    if (attachItem) {
-      attachItem.onclick = () => {
-        resMenu.hidden = true;
-        $("file").click();
-      };
-    }
-    document.addEventListener("click", (e) => {
-      if (!resMenu.hidden && !resMenu.contains(e.target) && e.target !== attachBtn) resMenu.hidden = true;
-    });
-  }
-
   /* ---------- Claude-style controls ---------- */
   const newChatTop = $("newChatTop");
   if (newChatTop) newChatTop.onclick = () => $("newChat").click();
@@ -918,6 +898,17 @@
     document.addEventListener("click", (e) => {
       if (!moreMenu.hidden && !moreMenu.contains(e.target) && e.target !== moreMenuBtn) moreMenu.hidden = true;
     });
+  }
+
+  const resourcesBtn = $("resourcesBtn");
+  const resourcesList = $("resourcesList");
+  if (resourcesBtn && resourcesList) {
+    resourcesBtn.onclick = () => {
+      const open = resourcesList.hidden;
+      resourcesList.hidden = !open;
+      resourcesBtn.classList.toggle("open", open);
+      resourcesBtn.setAttribute("aria-expanded", String(open));
+    };
   }
 
   const recentsToggle = $("recentsToggle");
