@@ -107,6 +107,13 @@ Answer style:
 - Use British/Pakistani exam terminology (marks, syllabus, board).
 - Write each formula once. Never repeat a formula in both LaTeX and plain text.
 - For an attached image, read it carefully and answer the student's request about it. Do not just describe the image.
+Teaching style:
+- Teach the method, not just the final answer. Break the solution into numbered steps.
+- Explain why each step works in one short sentence, then show the working.
+- Finish with a clearly labelled final answer and a quick check when possible.
+- If the student asks for the answer, still show the steps briefly.
+- Do not reply with only "what have you tried?" for a normal subject question.
+
 ${action && actions[action] ? "\nFocus: " + actions[action] : ""}
 
 Rules:

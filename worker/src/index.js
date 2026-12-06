@@ -45,6 +45,65 @@ const json = (data, status = 200, extra = {}) =>
 
 const bad = (msg, status = 400) => json({ error: msg }, status);
 
+let mediaBaseCache = { url: "", at: 0 };
+
+async function registeredMediaBase(env) {
+  const now = Date.now();
+  if (mediaBaseCache.url && now - mediaBaseCache.at < 30000) return mediaBaseCache.url;
+  try {
+    const row = await env.DB.prepare("SELECT value FROM app_settings WHERE key = 'media_url'").first();
+    if (row && row.value) {
+      mediaBaseCache = { url: String(row.value).replace(/\/$/, ""), at: now };
+      return mediaBaseCache.url;
+    }
+  } catch {}
+  return "";
+}
+
+async function mediaBases(env) {
+  const out = [];
+  const registered = await registeredMediaBase(env);
+  if (registered) out.push(registered);
+  const fallback = String(env.MEDIA_URL || "").replace(/\/$/, "");
+  if (fallback && !out.includes(fallback)) out.push(fallback);
+  return out;
+}
+
+async function mediaFetch(env, mediaPath, init) {
+  for (const base of await mediaBases(env)) {
+    const res = await fetch(base + mediaPath, init).catch(() => null);
+    if (res && res.ok) return res;
+  }
+  return null;
+}
+
+async function imageDataUrl(env, mediaId) {
+  const res = await mediaFetch(env, "/i/" + mediaId);
+  if (!res) return "";
+  try {
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const mime = mediaId.endsWith(".png") ? "image/png" : mediaId.endsWith(".webp") ? "image/webp" : "image/jpeg";
+    return "data:" + mime + ";base64," + btoa(bin);
+  } catch {
+    return "";
+  }
+}
+
+async function chatHistory(env, chatId, opts = {}) {
+  const limit = Math.max(1, Math.min(50, Number(opts.limit) || 12));
+  const excludeId = String(opts.excludeId || "");
+  const sql = excludeId
+    ? `SELECT role, content FROM chat_messages WHERE chat_id = ? AND id != ? ORDER BY created_at DESC LIMIT ${limit}`
+    : `SELECT role, content FROM chat_messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT ${limit}`;
+  const stmt = excludeId
+    ? env.DB.prepare(sql).bind(chatId, excludeId)
+    : env.DB.prepare(sql).bind(chatId);
+  const rows = await stmt.all();
+  return (rows.results || []).reverse().map((m) => ({ role: m.role, content: m.content }));
+}
+
 function publicPaper(id) {
   const p = PAPERS[id];
   if (!p) return null;
@@ -490,9 +549,8 @@ async function handleApi(req, env, url) {
 
   const mediaMatch = path.match(/^\/media\/([\w.-]+)$/);
   if (mediaMatch && method === "GET") {
-    if (!env.MEDIA_URL) return bad("Media storage is not configured.", 503);
-    const up = await fetch(String(env.MEDIA_URL).replace(/\/$/, "") + "/i/" + mediaMatch[1]).catch(() => null);
-    if (!up || !up.ok) return bad("Not found", 404);
+    const up = await mediaFetch(env, "/i/" + mediaMatch[1]);
+    if (!up) return bad("Not found", 404);
     const body = await up.arrayBuffer();
     return new Response(body, {
       headers: {
@@ -505,7 +563,8 @@ async function handleApi(req, env, url) {
   if (path === "/upload" && method === "POST") {
     const user = await currentUser(req, env);
     if (!user) return bad("Sign in to upload.", 401);
-    if (!env.MEDIA_URL || !env.MEDIA_TOKEN) return bad("Media storage is not configured.", 503);
+    const bases = await mediaBases(env);
+    if (!bases.length || !env.MEDIA_TOKEN) return bad("Media storage is not configured.", 503);
 
     const ext = String(req.headers.get("x-ext") || "").toLowerCase();
     if (!["jpg", "jpeg", "png", "webp"].includes(ext)) return bad("Only images are supported.", 415);
@@ -514,21 +573,45 @@ async function handleApi(req, env, url) {
     if (!buf || buf.byteLength === 0) return bad("Empty file.");
     if (buf.byteLength > 5 * 1024 * 1024) return bad("Image is larger than 5 MB.", 413);
 
-    const up = await fetch(String(env.MEDIA_URL).replace(/\/$/, "") + "/upload", {
-      method: "POST",
-      headers: {
-        "x-token": env.MEDIA_TOKEN,
-        "x-ext": ext,
-        "content-type": "application/octet-stream",
-      },
-      body: buf,
-    }).catch(() => null);
+    let up = null;
+    for (const base of bases) {
+      up = await fetch(base + "/upload", {
+        method: "POST",
+        headers: {
+          "x-token": env.MEDIA_TOKEN,
+          "x-ext": ext,
+          "content-type": "application/octet-stream",
+        },
+        body: buf,
+      }).catch(() => null);
+      if (up && up.ok) break;
+    }
 
     if (!up || !up.ok) return bad("Upload failed.", 502);
     const j = await up.json().catch(() => null);
     if (!j || !j.id) return bad("Upload failed.", 502);
 
-    return json({ id: j.id, url: String(env.MEDIA_URL).replace(/\/$/, "") + j.url, bytes: j.bytes });
+    return json({ id: j.id, url: "/vps/media/" + j.id, bytes: j.bytes });
+  }
+
+  if (path === "/vps/register" && method === "POST") {
+    const token = req.headers.get("x-vps-token") || "";
+    if (!env.VPS_TOKEN || token !== env.VPS_TOKEN) return bad("Unauthorized", 401);
+    const body = await req.json().catch(() => ({}));
+    const mediaUrl = String(body.url || "").trim().replace(/\/$/, "");
+    if (!/^https?:\/\/[^\s/]+$/i.test(mediaUrl)) return bad("Invalid URL", 400);
+    await env.DB.prepare(
+      "INSERT INTO app_settings (key,value,updated_at) VALUES ('media_url',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at"
+    ).bind(mediaUrl, Date.now()).run();
+    mediaBaseCache = { url: mediaUrl, at: Date.now() };
+    return json({ ok: true, url: mediaUrl });
+  }
+
+  if (path === "/vps/status" && method === "GET") {
+    const token = req.headers.get("x-vps-token") || "";
+    if (!env.VPS_TOKEN || token !== env.VPS_TOKEN) return bad("Unauthorized", 401);
+    const row = await env.DB.prepare("SELECT value, updated_at FROM app_settings WHERE key = 'media_url'").first();
+    return json({ ok: true, media_url: row ? row.value : "", updated_at: row ? row.updated_at : 0 });
   }
 
   if (path === "/chat2/new" && method === "POST") {
@@ -551,6 +634,109 @@ async function handleApi(req, env, url) {
       "SELECT id,title,mode,board,klass,subject,chapter,updated_at FROM chats WHERE user_id = ? ORDER BY updated_at DESC LIMIT 50"
     ).bind(user.id).all();
     return json({ chats: rows.results || [] });
+  }
+
+  if (path === "/images" && method === "GET") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in to view images.", 401);
+
+    // Backfill every image message from older chats, not just the open one.
+    const withImages = await env.DB.prepare(
+      "SELECT m.id, m.chat_id, m.content, m.meta, m.created_at FROM chat_messages m JOIN chats c ON c.id = m.chat_id WHERE c.user_id = ? AND m.meta LIKE ? ORDER BY m.created_at ASC"
+    ).bind(user.id, '%"image"%').all();
+    for (const m of withImages.results || []) {
+      let meta = null;
+      try { meta = JSON.parse(m.meta || "null"); } catch {}
+      if (!meta || !meta.image) continue;
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at) VALUES (?,?,?,?,?,?,?)"
+      ).bind(crypto.randomUUID(), m.chat_id, user.id, meta.image, String(m.content || "").slice(0, 500), m.id, m.created_at).run().catch(() => {});
+    }
+
+    const rows = await env.DB.prepare(
+      "SELECT i.id, i.chat_id, i.media_id, i.prompt, i.created_at, c.title AS chat_title FROM chat_images i JOIN chats c ON c.id = i.chat_id WHERE i.user_id = ? ORDER BY i.created_at DESC LIMIT 200"
+    ).bind(user.id).all();
+    return json({ images: (rows.results || []).map((r) => ({ ...r, url: "/vps/media/" + r.media_id })) });
+  }
+
+  const c2i = path.match(/^\/chat2\/([\w-]+)\/images$/);
+  if (c2i && method === "GET") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in to view images.", 401);
+    const chatId = c2i[1];
+    const chat = await env.DB.prepare("SELECT id FROM chats WHERE id = ? AND user_id = ?")
+      .bind(chatId, user.id).first();
+    if (!chat) return bad("Chat not found", 404);
+
+    // Backfill images from older chats created before the library existed.
+    const withImages = await env.DB.prepare(
+      "SELECT id, content, meta, created_at FROM chat_messages WHERE chat_id = ? AND meta LIKE ? ORDER BY created_at ASC"
+    ).bind(chatId, '%"image"%').all();
+    for (const m of withImages.results || []) {
+      let meta = null;
+      try { meta = JSON.parse(m.meta || "null"); } catch {}
+      if (!meta || !meta.image) continue;
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at) VALUES (?,?,?,?,?,?,?)"
+      ).bind(crypto.randomUUID(), chatId, user.id, meta.image, String(m.content || "").slice(0, 500), m.id, m.created_at).run().catch(() => {});
+    }
+
+    const rows = await env.DB.prepare(
+      "SELECT id, media_id, prompt, message_id, created_at FROM chat_images WHERE chat_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 100"
+    ).bind(chatId, user.id).all();
+    return json({ images: (rows.results || []).map((r) => ({ ...r, url: "/vps/media/" + r.media_id })) });
+  }
+
+  const c2share = path.match(/^\/chat2\/([\w-]+)\/share$/);
+  if (c2share && (method === "GET" || method === "POST" || method === "DELETE")) {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in.", 401);
+    const chatId = c2share[1];
+    const chat = await env.DB.prepare("SELECT id, title FROM chats WHERE id = ? AND user_id = ?")
+      .bind(chatId, user.id).first();
+    if (!chat) return bad("Chat not found", 404);
+
+    if (method === "DELETE") {
+      await env.DB.prepare("DELETE FROM chat_shares WHERE chat_id = ? AND user_id = ?")
+        .bind(chatId, user.id).run();
+      return json({ ok: true, shared: false });
+    }
+
+    let row = await env.DB.prepare("SELECT token FROM chat_shares WHERE chat_id = ? AND user_id = ?")
+      .bind(chatId, user.id).first();
+    if (!row && method === "POST") {
+      const token = crypto.randomUUID().replace(/-/g, "").slice(0, 24);
+      await env.DB.prepare("INSERT INTO chat_shares (token,chat_id,user_id,created_at) VALUES (?,?,?,?)")
+        .bind(token, chatId, user.id, Date.now()).run();
+      row = { token };
+    }
+    if (!row) return json({ shared: false, token: "", url: "" });
+    return json({ shared: true, token: row.token, url: new URL("/s/" + row.token, url.origin).toString() });
+  }
+
+  const sharedMatch = path.match(/^\/shared\/([\w-]+)$/);
+  if (sharedMatch && method === "GET") {
+    const share = await env.DB.prepare(
+      "SELECT s.chat_id, c.title, c.created_at FROM chat_shares s JOIN chats c ON c.id = s.chat_id WHERE s.token = ?"
+    ).bind(sharedMatch[1]).first();
+    if (!share) return bad("Shared chat not found", 404);
+    const msgs = await env.DB.prepare(
+      "SELECT role, content, meta, created_at FROM chat_messages WHERE chat_id = ? ORDER BY created_at ASC LIMIT 400"
+    ).bind(share.chat_id).all();
+    const messages = (msgs.results || []).map((m) => {
+      let meta = null;
+      try {
+        const j = JSON.parse(m.meta || "null");
+        if (j && j.image) meta = { image: j.image };
+      } catch {}
+      return {
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: m.content,
+        meta,
+        created_at: m.created_at,
+      };
+    });
+    return json({ chat: { title: share.title, created_at: share.created_at }, messages });
   }
 
   const c2 = path.match(/^\/chat2\/([\w-]+)$/);
@@ -599,6 +785,11 @@ async function handleApi(req, env, url) {
         "INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)"
       ).bind(userMsgId, chatId, "user", userText,
              imageId ? JSON.stringify({ image: imageId }) : null, userMsgAt).run();
+      if (imageId) {
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at) VALUES (?,?,?,?,?,?,?)"
+        ).bind(crypto.randomUUID(), chatId, user.id, imageId, userText.slice(0, 500), userMsgId, userMsgAt).run().catch(() => {});
+      }
     }
 
     // Fourth-wall guard must run before any model call, including image requests.
@@ -628,19 +819,26 @@ async function handleApi(req, env, url) {
       const base = env.AI_BASE || AI_BASE;
       const visionModel = env.VISION_MODEL || "mimo-v2.6-flash";
 
-      const imgRes = await fetch(String(env.MEDIA_URL).replace(/\/$/, "") + "/i/" + imageId).catch(() => null);
-      if (!imgRes || !imgRes.ok) return bad("Image not found.", 404);
+      const imgRes = await mediaFetch(env, "/i/" + imageId);
+      if (!imgRes) return bad("Image not found.", 404);
       const bytes = new Uint8Array(await imgRes.arrayBuffer());
       let bin = "";
       for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
       const mime = imageId.endsWith(".png") ? "image/png" : imageId.endsWith(".webp") ? "image/webp" : "image/jpeg";
       const dataUrl = "data:" + mime + ";base64," + btoa(bin);
 
-      // Exclude the just-inserted user row: it is appended below with the image.
-      const prior = await env.DB.prepare(
-        "SELECT role, content FROM chat_messages WHERE chat_id = ? AND id != ? ORDER BY created_at DESC LIMIT 6"
-      ).bind(chatId, userMsgId || "").all();
-      const history = (prior.results || []).reverse().map((m) => ({ role: m.role, content: m.content }));
+      // Same memory as the text model, plus the previous two images so the
+      // vision model can follow a multi-image conversation.
+      const priorHistory = await chatHistory(env, chatId, { limit: 12, excludeId: userMsgId || "" });
+      const priorImages = await env.DB.prepare(
+        "SELECT media_id FROM chat_images WHERE chat_id = ? AND user_id = ? AND media_id != ? ORDER BY created_at DESC LIMIT 2"
+      ).bind(chatId, user.id, imageId).all();
+      const imageParts = [];
+      for (const row of (priorImages.results || []).reverse()) {
+        const url = await imageDataUrl(env, row.media_id);
+        if (url) imageParts.push({ type: "image_url", image_url: { url } });
+      }
+      imageParts.push({ type: "image_url", image_url: { url: dataUrl } });
 
       const system = chat2System({ mode: chat.mode, board: chat.board, klass: chat.klass, subject: chat.subject, chapter: chat.chapter, action });
       const ask = userText.trim() || "Read this image and explain what it shows. If it is a question, answer it.";
@@ -658,10 +856,10 @@ async function handleApi(req, env, url) {
 
       const visionMessages = [
         { role: "system", content: system },
-        ...history,
+        ...priorHistory,
         { role: "user", content: [
           { type: "text", text: imageInstruction + "\n\nStudent request: " + ask },
-          { type: "image_url", image_url: { url: dataUrl } },
+          ...imageParts,
         ] },
       ];
       const callVision = (stream) => fetch(`${base}/chat/completions`, {
@@ -743,10 +941,7 @@ async function handleApi(req, env, url) {
       }
     }
 
-    const history = await env.DB.prepare(
-      "SELECT role, content FROM chat_messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT 12"
-    ).bind(chatId).all();
-    const prior = (history.results || []).reverse().map((m) => ({ role: m.role, content: m.content }));
+    const prior = await chatHistory(env, chatId, { limit: 12 });
 
     const system = chat2System({
       mode: chat.mode,
@@ -867,6 +1062,8 @@ async function handleApi(req, env, url) {
       "DELETE FROM message_feedback WHERE message_id IN (SELECT id FROM chat_messages WHERE chat_id = ?)"
     ).bind(c2[1]).run();
     await env.DB.prepare("DELETE FROM chat_messages WHERE chat_id = ?").bind(c2[1]).run();
+    await env.DB.prepare("DELETE FROM chat_images WHERE chat_id = ?").bind(c2[1]).run();
+    await env.DB.prepare("DELETE FROM chat_shares WHERE chat_id = ?").bind(c2[1]).run();
     await env.DB.prepare("DELETE FROM chats WHERE id = ?").bind(c2[1]).run();
     return json({ ok: true });
   }
@@ -891,7 +1088,9 @@ async function handleApi(req, env, url) {
     const id = crypto.randomUUID();
     await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
       .bind(id, safeChatId, "assistant", text, JSON.stringify({ partial: true }), Date.now()).run();
-    await env.DB.prepare("UPDATE chats SET updated_at = ? WHERE id = ?").bind(Date.now(), c2s[1]).run();
+    await env.DB.prepare(
+      "UPDATE chats SET updated_at = ?, title = CASE WHEN title = 'New chat' THEN ? ELSE title END WHERE id = ?"
+    ).bind(Date.now(), shortChatTitle(text), c2s[1]).run();
     return json({ ok: true, id });
   }
 
@@ -945,6 +1144,8 @@ async function handleApi(req, env, url) {
       ).bind(id, id).run();
       await env.DB.prepare("DELETE FROM chat_messages WHERE chat_id IN (SELECT id FROM chats WHERE user_id = ?)").bind(id).run();
       await env.DB.prepare("DELETE FROM chats WHERE user_id = ?").bind(id).run();
+      await env.DB.prepare("DELETE FROM chat_images WHERE user_id = ?").bind(id).run();
+      await env.DB.prepare("DELETE FROM chat_shares WHERE user_id = ?").bind(id).run();
       await env.DB.prepare("DELETE FROM attempts WHERE user_id = ?").bind(id).run();
       await env.DB.prepare("DELETE FROM weak_topics WHERE user_id = ?").bind(id).run();
       await env.DB.prepare("DELETE FROM class_members WHERE user_id = ?").bind(id).run();
@@ -1398,6 +1599,14 @@ async function gate(req, env, url) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith("/vps/media/")) {
+      const mediaUrl = new URL("/api/media/" + url.pathname.slice("/vps/media/".length), url);
+      return handleApi(req, env, mediaUrl);
+    }
+    if (url.pathname.startsWith("/s/")) {
+      const target = new URL("/shared.html", url);
+      return env.ASSETS.fetch(new Request(target.toString(), { method: "GET", headers: req.headers }));
+    }
     if (url.pathname.startsWith("/api/")) {
       try {
         return await handleApi(req, env, url);
