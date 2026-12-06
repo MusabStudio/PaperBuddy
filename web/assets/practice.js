@@ -40,10 +40,9 @@
     box.innerHTML = "";
     [2, 1].forEach((part) => {
       SUBJECTS[part].forEach((s) => {
-        const a = el("a", "", `${s.emoji} ${s.name} <small style="color:#889">· ${part === 1 ? "I" : "II"}</small>`);
+        const a = el("a", "switch-link" + (s.id === paperId ? " on" : ""), `${s.emoji} ${s.name} <small>· ${part === 1 ? "I" : "II"}</small>`);
         a.href = "practice.html?paper=" + s.id;
-        a.style.cssText = "font-size:13px;text-decoration:none;padding:6px 8px;border-radius:8px;" +
-          (s.id === paperId ? "background:#eef3ff;color:#1d4f8c;font-weight:700" : "color:#41506a");
+        a.style.cssText = "font-size:13px;text-decoration:none;padding:6px 8px;border-radius:8px;";
         box.appendChild(a);
       });
     });

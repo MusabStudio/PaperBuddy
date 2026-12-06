@@ -224,7 +224,57 @@
     setTimeout(syncHeight, 700);
   }
 
+  function firstVisitNotice() {
+    let seen = false;
+    try { seen = localStorage.getItem("pb_first_notice_v1") === "1"; } catch {}
+    if (seen) return;
+    if (/\/(admin)(\.html)?\/?$/i.test(location.pathname)) return;
+    if (document.querySelector(".nf-code")) return;
+    if (document.getElementById("firstNotice")) return;
+
+    const box = el("div", "notice");
+    box.id = "firstNotice";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-labelledby", "noticeTitle");
+    box.innerHTML = `
+      <div class="notice-box">
+        <button class="notice-close" type="button" aria-label="Close">✕</button>
+        <div class="notice-kicker">Please read</div>
+        <h2 id="noticeTitle">PaperBuddy is independent &amp; free</h2>
+        <p class="notice-lead">This site is <strong>not affiliated with, endorsed by, or operated by ZUEB, BIEK or any board.</strong></p>
+        <ul class="notice-points">
+          <li><span class="ico">🎓</span><div><strong>Free for everyone.</strong> No paid papers, no subscription, no hidden charges.</div></li>
+          <li><span class="ico">⚠️</span><div><strong>Nobody should ask you for money in our name.</strong> If anyone charges you for PaperBuddy, that is not us.</div></li>
+          <li><span class="ico">👤</span><div><strong>Made by Musab Hussain.</strong> The real account is <a href="https://www.instagram.com/musabhussainoffical/" target="_blank" rel="noopener">@musabhussainoffical</a> on Instagram.</div></li>
+        </ul>
+        <button class="btn btn-gold notice-continue" type="button">I understand — continue</button>
+        <p class="notice-small">Independent study resource. Always check official board notifications for exam dates, fees and results.</p>
+      </div>`;
+    document.body.appendChild(box);
+    document.body.classList.add("notice-open");
+    try { sessionStorage.setItem("pb_welcome", "1"); } catch {}
+
+    const close = () => {
+      try { localStorage.setItem("pb_first_notice_v1", "1"); } catch {}
+      box.classList.add("hide");
+      document.body.classList.remove("notice-open");
+      setTimeout(() => box.remove(), 240);
+    };
+    box.querySelector(".notice-close").onclick = close;
+    box.querySelector(".notice-continue").onclick = close;
+    box.addEventListener("click", (e) => { if (e.target === box) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    setTimeout(() => {
+      if (!box.isConnected) return;
+      box.classList.add("show");
+      const btn = box.querySelector(".notice-continue");
+      if (btn) btn.focus();
+    }, 260);
+  }
+
   function welcomeCard() {
+    try { if (localStorage.getItem("pb_first_notice_v1") === "1") return; } catch {}
     if (/\/(admin|chat)(\.html)?\/?$/i.test(location.pathname)) return;
     if (document.querySelector(".nf-code")) return;
     if (sessionStorage.getItem("pb_welcome") === "1") return;
@@ -298,6 +348,7 @@
     scrollUi();
     theme();
     mobileNav();
+    firstVisitNotice();
     welcomeCard();
 
     // copying text from papers/gallery needs an account

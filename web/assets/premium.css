@@ -971,3 +971,118 @@ body, .topbar, .c2-side, .c2-main, .c2-msgs, .bubble, .btn, .panel, .card, foote
 #p-email { overflow-wrap: anywhere; word-break: break-word; }
 .welcome-card p { overflow-wrap: anywhere; }
 .admin-table td { overflow-wrap: anywhere; }
+
+
+/* ---------- first-visit notice ---------- */
+.notice {
+  position: fixed; inset: 0; z-index: 120;
+  display: grid; place-items: center; padding: 16px;
+  background: rgba(4, 12, 24, .74);
+  backdrop-filter: blur(6px);
+  opacity: 0; transition: opacity .25s ease;
+}
+.notice.show { opacity: 1; }
+.notice.hide { opacity: 0; }
+.notice-box {
+  position: relative; width: min(560px, 100%); max-height: 90dvh;
+  overflow-y: auto; background: #fff; border: 1px solid var(--line);
+  border-radius: 24px; padding: 28px 26px 24px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+  transform: translateY(14px) scale(.98); transition: transform .25s ease;
+}
+.notice.show .notice-box { transform: none; }
+.notice-close {
+  position: absolute; top: 12px; right: 12px; width: 38px; height: 38px;
+  display: grid; place-items: center; border: 1px solid var(--line);
+  border-radius: 11px; background: #fff; color: var(--muted);
+  cursor: pointer; font-size: 15px; line-height: 1;
+}
+.notice-kicker {
+  font-size: 10.5px; letter-spacing: 1.6px; text-transform: uppercase;
+  color: var(--gold-2); font-weight: 800; margin: 0 34px 6px 0;
+}
+.notice-box h2 {
+  margin: 0 0 8px; color: var(--navy);
+  font-family: "Baloo 2", sans-serif; font-size: clamp(24px, 5vw, 31px);
+  line-height: 1.15; padding-right: 8px;
+}
+.notice-lead { margin: 0 0 14px; font-size: 14.5px; line-height: 1.6; color: #41506a; }
+.notice-lead strong { color: var(--navy); }
+.notice-points { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 10px; }
+.notice-points li {
+  display: flex; gap: 10px; align-items: flex-start;
+  background: #f6f9ff; border: 1px solid #e7eefb;
+  border-radius: 14px; padding: 11px 12px;
+}
+.notice-points .ico { font-size: 19px; line-height: 1.15; flex: 0 0 auto; }
+.notice-points strong { display: block; color: var(--navy); font-size: 13.5px; line-height: 1.35; }
+.notice-points div { font-size: 12.5px; color: #5b6776; line-height: 1.5; }
+.notice-points a { color: #1d4f8c; font-weight: 700; }
+.notice-continue { width: 100%; justify-content: center; }
+.notice-small { margin: 10px 0 0; font-size: 11.5px; color: #8893a3; text-align: center; line-height: 1.5; }
+body.notice-open { overflow: hidden; }
+[data-theme="dark"] .notice-box { background: #152238; border-color: #24344f; }
+[data-theme="dark"] .notice-box h2,
+[data-theme="dark"] .notice-lead strong,
+[data-theme="dark"] .notice-points strong { color: #e9f0fb; }
+[data-theme="dark"] .notice-lead { color: #c7d6ec; }
+[data-theme="dark"] .notice-points li { background: #1a2942; border-color: #24344f; }
+[data-theme="dark"] .notice-points div { color: #a9b8cd; }
+[data-theme="dark"] .notice-points a { color: #9dc0f0; }
+[data-theme="dark"] .notice-close { background: #1a2942; border-color: #2a3d5c; color: #c7d6ec; }
+@media (max-width: 720px) {
+  .notice { padding: 10px; }
+  .notice-box { padding: 22px 18px 20px; border-radius: 18px; max-height: 92dvh; }
+  .notice-close { width: 36px; height: 36px; }
+  .notice-points li { padding: 10px; }
+}
+
+/* ---------- dark-mode contrast fixes ---------- */
+[data-theme="dark"] .gate { background: #152238; border-color: #24344f; }
+[data-theme="dark"] .gate h2,
+[data-theme="dark"] .gate h3 { color: #e9f0fb; }
+[data-theme="dark"] a.btn-gold,
+[data-theme="dark"] button.btn-gold,
+[data-theme="dark"] #save-btn { color: #0b2545 !important; }
+[data-theme="dark"] #switch a { color: #c7d6ec !important; }
+[data-theme="dark"] #switch a.on {
+  background: #1d3355 !important; color: #fff !important; font-weight: 700;
+}
+[data-theme="dark"] #switch a small { color: #9fb0c8 !important; }
+[data-theme="dark"] .msg-tag { color: #9fb0c8; }
+[data-theme="dark"] .pv-meta span,
+[data-theme="dark"] .attachment-note { color: #9fb0c8; }
+
+
+/* teacher card + notice focus polish */
+[data-theme="dark"] .t-gate,
+[data-theme="dark"] .class-card { background: #152238; border-color: #24344f; }
+[data-theme="dark"] .t-gate h3,
+[data-theme="dark"] .class-card h3 { color: #e9f0fb; }
+[data-theme="dark"] .roster th,
+[data-theme="dark"] .roster td { border-color: #24344f; }
+.notice-continue:focus { outline: 3px solid rgba(29, 79, 140, .35); outline-offset: 3px; }
+[data-theme="dark"] .notice-continue:focus { outline-color: rgba(255, 183, 3, .6); }
+
+
+/* dark inputs with inline light borders */
+[data-theme="dark"] input[style*="border"] { border-color: #2a3d5c !important; }
+
+
+/* explicit control scheme: stop Windows dark mode from darkening
+   native inputs/buttons while the site is in light mode */
+html { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+
+/* chat controls: never rely on the UA for light colours */
+.c2-search {
+  background: #fff; color: #0b2545;
+}
+.c2-search::placeholder { color: #8a95a6; }
+.c2-composer textarea {
+  background: #fff; color: #0b2545;
+}
+.c2-composer textarea::placeholder { color: #8a95a6; }
+.c2-quick button { color: #0b2545; }
+[data-theme="dark"] .c2-search::placeholder,
+[data-theme="dark"] .c2-composer textarea::placeholder { color: #8fa3bf; }
