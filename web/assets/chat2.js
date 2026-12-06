@@ -9,6 +9,10 @@
   let previewUrl = null;
   let context = {};
   let streamPaintTimer = null;
+  let currentImages = [];
+  let chatImageCount = 0;
+  let imagesScope = "chat";
+  let viewerMedia = "";
 
   const titleEl = $("c2Title");
   const TITLE_STOP = new Set(["can","you","tell","me","what","is","the","a","an","of","to","in","on","for","and","or","if","how","why","please","explain","this","that","with","my","i","it","do","does","are","was","were","wht","cno","ellme","again"]);
@@ -157,7 +161,7 @@
   function closeDialog(value) {
     if (!modalEl) return;
     modalEl.hidden = true;
-    document.body.classList.remove("dialog-open");
+    refreshDialogLock();
     const resolve = dialogResolve;
     dialogResolve = null;
     if (resolve) resolve(value);
@@ -179,7 +183,7 @@
         modalOk.classList.toggle("danger", !!danger);
       }
       modalEl.hidden = false;
-      document.body.classList.add("dialog-open");
+      refreshDialogLock();
       setTimeout(() => {
         if (input !== null && input !== undefined && modalInput) {
           modalInput.focus();
@@ -207,6 +211,251 @@
       if (e.key === "Escape" && !modalEl.hidden) closeDialog(modalInput && !modalInput.hidden ? null : false);
     });
   }
+
+  function refreshDialogLock() {
+    const ids = ["c2Modal", "imagesModal", "imageViewer", "shareModal"];
+    const someOpen = ids.some((id) => {
+      const el = $(id);
+      return el && !el.hidden;
+    });
+    document.body.classList.toggle("dialog-open", someOpen);
+  }
+
+  function escHTML(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[c]));
+  }
+
+  function mediaFromSrc(src) {
+    const m = String(src || "").match(/\/(?:api|vps)\/media\/([\w.-]+)/);
+    return m ? m[1] : "";
+  }
+
+  function imageShareUrl(mediaId) {
+    return location.origin + "/vps/media/" + mediaId;
+  }
+
+  function openImageViewer(mediaId, title) {
+    if (!mediaId) return;
+    viewerMedia = mediaId;
+    const img = $("imageViewerImg");
+    const modal = $("imageViewer");
+    if (img) img.src = "/api/media/" + mediaId;
+    if ($("imageViewerTitle")) $("imageViewerTitle").textContent = title || "Chat image";
+    if ($("imageViewerSub")) $("imageViewerSub").textContent = "PaperBuddy VPS image - copy the link to share it";
+    if ($("imageOpenLink")) $("imageOpenLink").href = "/vps/media/" + mediaId;
+    if (modal) modal.hidden = false;
+    refreshDialogLock();
+  }
+
+  function closeImageViewer() {
+    const modal = $("imageViewer");
+    if (modal) modal.hidden = true;
+    if ($("imageViewerImg")) $("imageViewerImg").removeAttribute("src");
+    viewerMedia = "";
+    refreshDialogLock();
+  }
+
+  async function copyImageLink(mediaId) {
+    if (!mediaId) return;
+    await copyText(imageShareUrl(mediaId));
+  }
+
+  function renderImageLibrary() {
+    const count = $("imagesCount");
+    if (count) {
+      count.textContent = String(chatImageCount);
+      count.dataset.empty = chatImageCount ? "0" : "1";
+    }
+    const tabChat = $("imagesTabChat");
+    const tabAll = $("imagesTabAll");
+    if (tabChat) {
+      tabChat.classList.toggle("on", imagesScope === "chat");
+      tabChat.setAttribute("aria-selected", String(imagesScope === "chat"));
+    }
+    if (tabAll) {
+      tabAll.classList.toggle("on", imagesScope === "all");
+      tabAll.setAttribute("aria-selected", String(imagesScope === "all"));
+    }
+    if ($("imagesTitle")) {
+      $("imagesTitle").textContent = imagesScope === "all" ? "Image library" : "Images in this chat";
+    }
+    if ($("imagesSub")) {
+      $("imagesSub").textContent = imagesScope === "all"
+        ? "Every image you have used across your chats."
+        : "Saved to your PaperBuddy VPS image library.";
+    }
+    const grid = $("imagesGrid");
+    const empty = $("imagesEmpty");
+    if (!grid) return;
+    if (!currentImages.length) {
+      grid.innerHTML = "";
+      if (empty) {
+        empty.hidden = false;
+        empty.textContent = imagesScope === "all"
+          ? "No images yet. Send one in any chat and it will appear here."
+          : "Send an image in this chat and it will appear here.";
+      }
+      return;
+    }
+    if (empty) empty.hidden = true;
+    grid.innerHTML = currentImages.map((img) => {
+      const media = escHTML(img.media_id || "");
+      const when = img.created_at ? new Date(img.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+      const prompt = img.prompt ? `<p>${escHTML(img.prompt)}</p>` : "";
+      const chat = imagesScope === "all" && img.chat_title ? `<small class="c2-image-chat">${escHTML(img.chat_title)}</small>` : "";
+      return `<article class="c2-image-card">
+        <button class="c2-image-thumb" type="button" data-view="${media}" title="Open image">
+          <img src="/api/media/${media}" alt="" loading="lazy">
+        </button>
+        <div class="c2-image-meta">
+          <time>${escHTML(when)}</time>
+          ${chat}
+          ${prompt}
+          <div class="c2-image-actions">
+            <button type="button" data-copy="${media}">Copy link</button>
+            <button type="button" data-view="${media}">Open</button>
+          </div>
+        </div>
+      </article>`;
+    }).join("");
+  }
+
+  async function loadImages(scope) {
+    imagesScope = scope === "all" ? "all" : "chat";
+    if (imagesScope === "chat") {
+      if (!chatId) {
+        currentImages = [];
+        chatImageCount = 0;
+        renderImageLibrary();
+        return;
+      }
+      try {
+        const data = await UI.api("/chat2/" + chatId + "/images");
+        currentImages = data.images || [];
+        chatImageCount = currentImages.length;
+      } catch {
+        currentImages = [];
+        chatImageCount = 0;
+      }
+    } else {
+      try {
+        const data = await UI.api("/images");
+        currentImages = data.images || [];
+      } catch {
+        currentImages = [];
+      }
+    }
+    renderImageLibrary();
+  }
+
+  async function openImagesLibrary() {
+    const modal = $("imagesModal");
+    if (modal) modal.hidden = false;
+    refreshDialogLock();
+    imagesScope = chatId ? "chat" : "all";
+    await loadImages(imagesScope);
+  }
+
+  function closeImagesLibrary() {
+    const modal = $("imagesModal");
+    if (modal) modal.hidden = true;
+    refreshDialogLock();
+  }
+
+  async function shareCurrent() {
+    if (!chatId) return UI.toast("Start a chat first");
+    try {
+      const data = await UI.api("/chat2/" + chatId + "/share", { method: "POST" });
+      if ($("shareLink")) $("shareLink").value = data.url || "";
+      if ($("shareText")) $("shareText").textContent = "Anyone with this link can view this chat read-only.";
+      const modal = $("shareModal");
+      if (modal) modal.hidden = false;
+      refreshDialogLock();
+      if ($("shareLink")) {
+        $("shareLink").focus();
+        $("shareLink").select();
+      }
+    } catch (e) {
+      UI.toast(e && e.message ? e.message : "Could not create share link");
+    }
+  }
+
+  function closeShareDialog() {
+    const modal = $("shareModal");
+    if (modal) modal.hidden = true;
+    refreshDialogLock();
+  }
+
+  async function copyShareLink() {
+    const value = $("shareLink") ? $("shareLink").value : "";
+    if (value) await copyText(value);
+  }
+
+  function openShareLink() {
+    const value = $("shareLink") ? $("shareLink").value : "";
+    if (value) window.open(value, "_blank", "noopener");
+  }
+
+  async function disableShare() {
+    if (!chatId) return;
+    try {
+      await UI.api("/chat2/" + chatId + "/share", { method: "DELETE" });
+      UI.toast("Sharing disabled");
+      closeShareDialog();
+    } catch {
+      UI.toast("Could not disable sharing");
+    }
+  }
+
+  const imagesGridEl = $("imagesGrid");
+  if (imagesGridEl) {
+    imagesGridEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-view], [data-copy]");
+      if (!btn) return;
+      if (btn.dataset.copy) copyImageLink(btn.dataset.copy);
+      else openImageViewer(btn.dataset.view, "Chat image");
+    });
+  }
+
+  const imagesBtn = $("imagesBtn");
+  if (imagesBtn) imagesBtn.onclick = openImagesLibrary;
+  if ($("imagesTabChat")) $("imagesTabChat").onclick = () => loadImages("chat");
+  if ($("imagesTabAll")) $("imagesTabAll").onclick = () => loadImages("all");
+  if ($("imagesClose")) $("imagesClose").onclick = closeImagesLibrary;
+  if ($("imagesModal")) $("imagesModal").addEventListener("click", (e) => { if (e.target === $("imagesModal")) closeImagesLibrary(); });
+
+  if ($("imageViewerClose")) $("imageViewerClose").onclick = closeImageViewer;
+  if ($("imageViewer")) $("imageViewer").addEventListener("click", (e) => { if (e.target === $("imageViewer")) closeImageViewer(); });
+  if ($("imageCopyLink")) $("imageCopyLink").onclick = () => copyImageLink(viewerMedia);
+
+  if ($("shareClose")) $("shareClose").onclick = closeShareDialog;
+  if ($("shareCopy")) $("shareCopy").onclick = copyShareLink;
+  if ($("shareOpen")) $("shareOpen").onclick = openShareLink;
+  if ($("shareDisable")) $("shareDisable").onclick = disableShare;
+  if ($("shareModal")) $("shareModal").addEventListener("click", (e) => { if (e.target === $("shareModal")) closeShareDialog(); });
+
+  msgs.addEventListener("click", (e) => {
+    const img = e.target.closest("img.attach");
+    if (!img) return;
+    const media = img.dataset.media || mediaFromSrc(img.getAttribute("src"));
+    if (media) openImageViewer(media, "Chat image");
+  });
+  msgs.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches("img.attach")) {
+      e.preventDefault();
+      const media = e.target.dataset.media || mediaFromSrc(e.target.getAttribute("src"));
+      if (media) openImageViewer(media, "Chat image");
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if ($("imageViewer") && !$("imageViewer").hidden) return closeImageViewer();
+    if ($("imagesModal") && !$("imagesModal").hidden) return closeImagesLibrary();
+    if ($("shareModal") && !$("shareModal").hidden) return closeShareDialog();
+  });
 
   async function copyConversation() {
     const rows = [...msgs.querySelectorAll(".msg-row")];
@@ -250,6 +499,9 @@
     try {
       await fetch("/api/chat2/" + chatId, { method: "DELETE", credentials: "same-origin" });
       chatId = null;
+      currentImages = [];
+      chatImageCount = 0;
+      renderImageLibrary();
       showEmpty();
       loadList($("search").value.trim());
     } catch { UI.toast("Could not delete"); }
@@ -257,91 +509,18 @@
 
 
   /* ---------- helpers ---------- */
-  const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-
-  function texHTML(tex, display) {
-    if (!window.katex || !window.katex.renderToString) return "";
-    try {
-      return window.katex.renderToString(tex, {
-        displayMode: !!display,
-        throwOnError: false,
-        strict: false,
-      });
-    } catch {
-      return "";
-    }
-  }
-
-  function md(text) {
-    const math = [];
-    const code = [];
-    let s = String(text == null ? "" : text);
-
-    // Protect code and maths before markdown/newline conversion. Without this,
-    // multi-line display maths is split by <br> and KaTeX cannot render it.
-    s = s.replace(/```(\w*)\n([\s\S]*?)```/g, (m, lang, body) => {
-      const i = code.length;
-      code.push(body.trim());
-      return "\u0000C" + i + "\u0000";
-    });
-    s = s.replace(/\$\$([\s\S]+?)\$\$/g, (m, tex) => {
-      const i = math.length;
-      math.push({ tex: tex.trim(), display: true });
-      return "\u0000M" + i + "\u0000";
-    });
-    s = s.replace(/\\\[([\s\S]+?)\\\]/g, (m, tex) => {
-      const i = math.length;
-      math.push({ tex: tex.trim(), display: true });
-      return "\u0000M" + i + "\u0000";
-    });
-    s = s.replace(/\\\(([\s\S]+?)\\\)/g, (m, tex) => {
-      const i = math.length;
-      math.push({ tex: tex.trim(), display: false });
-      return "\u0000M" + i + "\u0000";
-    });
-    s = s.replace(/(^|[^$])\$([^$\n]+?)\$(?!\$)/g, (m, lead, tex) => {
-      const i = math.length;
-      math.push({ tex: tex.trim(), display: false });
-      return lead + "\u0000M" + i + "\u0000";
-    });
-
-    s = esc(s);
-    // headings
-    s = s.replace(/^#{1,6}\s*(.+)$/gm, "<strong>$1</strong>");
-    // bold / italic
-    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-    s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
-    // inline code
-    s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
-    // simple tables
-    s = s.replace(/(^\|.+\|\s*\n\|[-: |]+\|\s*\n(?:\|.*\|\s*\n?)+)/gm, (block) => {
-      const rows = block.trim().split("\n").filter(Boolean);
-      const cells = (r) => r.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
-      let html = "<table><thead><tr>" + cells(rows[0]).map((c) => `<th>${c}</th>`).join("") + "</tr></thead><tbody>";
-      rows.slice(2).forEach((r) => { html += "<tr>" + cells(r).map((c) => `<td>${c}</td>`).join("") + "</tr>"; });
-      return html + "</tbody></table>";
-    });
-    // lists
-    s = s.replace(/(?:^|\n)[ \t]*[-*+]\s+(.+)/g, (m, item) => "\n\u2022 " + item);
-    s = s.replace(/\n/g, "<br>");
-    s = s.replace(/\u0000C(\d+)\u0000/g, (m, i) => `<pre><code>${esc(code[+i])}</code></pre>`);
-    s = s.replace(/\u0000M(\d+)\u0000/g, (m, i) => {
-      const item = math[+i];
-      const html = texHTML(item.tex, item.display);
-      return html || esc(item.display ? "\\[" + item.tex + "\\]" : "\\(" + item.tex + "\\)");
-    });
-    return s;
-  }
-
-  function paint(bubble, text) {
-    bubble.innerHTML = md(text);
+  function paint(bubble, text, streaming) {
+    const opts = { streaming: !!streaming };
+    bubble.innerHTML = window.PBMarkdown
+      ? window.PBMarkdown.render(text, opts)
+      : String(text == null ? "" : text);
   }
 
   function scheduleStreamPaint(bubble, text) {
     if (streamPaintTimer) return;
     streamPaintTimer = setTimeout(() => {
       streamPaintTimer = null;
-      if (bubble && text) paint(bubble, text);
+      if (bubble && text) paint(bubble, text, true);
     }, 150);
   }
 
@@ -397,9 +576,13 @@
       const img = metaOf(meta).image;
       if (img) {
         const i = document.createElement("img");
-        i.className = "attach";
+        i.className = "attach chat-image";
         i.src = "/api/media/" + img;
         i.alt = "attached image";
+        i.dataset.media = img;
+        i.tabIndex = 0;
+        i.setAttribute("role", "button");
+        i.title = "Open image";
         bubble.appendChild(i);
       }
     } else paint(bubble, text);
@@ -501,6 +684,9 @@
             await fetch("/api/chat2/" + c.id, { method: "DELETE", credentials: "same-origin" });
             if (c.id === chatId) {
               chatId = null;
+              currentImages = [];
+              chatImageCount = 0;
+              renderImageLibrary();
               msgs.innerHTML = '<div class="c2-empty"><h2>Studify</h2><p class="section-sub">Ask anything — or start with:</p></div>';
             }
             loadList($("search").value.trim());
@@ -529,6 +715,7 @@
       });
       if (!(data.messages || []).length) msgs.innerHTML = '<div class="c2-empty"><h2>Studify</h2><p class="section-sub">Ask anything — or start with:</p></div>';
       loadList($("search").value.trim());
+      loadImages();
       closeDrawer();
       scroll();
     } catch (e) { UI.toast(e.message || "Could not open chat"); }
@@ -551,6 +738,9 @@
     $("input").value = "";
     $("input").style.height = "44px";
     showEmpty();
+    currentImages = [];
+    chatImageCount = 0;
+    renderImageLibrary();
     loadList();
   };
 
@@ -732,9 +922,13 @@
       userRow = addMessage("user", content || "📷 Image");
       if (attachSrc) {
         const img = document.createElement("img");
-        img.className = "attach";
+        img.className = "attach chat-image";
         img.src = attachSrc;
         img.alt = "attached image";
+        img.dataset.media = image || "";
+        img.tabIndex = 0;
+        img.setAttribute("role", "button");
+        img.title = "Open image";
         userRow.bubble.appendChild(img);
       }
       clearAttachment();
@@ -774,6 +968,7 @@
         if (data.title) setTitle(data.title);
         if (data.wall && UI.wallBreak) UI.wallBreak();
         loadList();
+        loadImages();
         return;
       }
 
@@ -816,6 +1011,7 @@
             actions(row, { content: full, id: evt.id, bubble });
             if (evt.title) setTitle(evt.title);
             loadList();
+            loadImages();
           }
         }
       }
@@ -855,6 +1051,7 @@
       sendBtn.setAttribute("aria-label", "Send");
       sendBtn.classList.remove("stop");
       if (t.isConnected) t.remove();
+      if (image) loadImages();
       if (!handled && (!row || !full)) {
         if (row && bubble) {
           full = "No answer came back. Try again.";
@@ -917,6 +1114,7 @@
         const action = btn.dataset.more;
         if (action === "new") $("newChat").click();
         else if (action === "copy") copyConversation();
+        else if (action === "share") shareCurrent();
         else if (action === "rename") renameCurrent();
         else if (action === "delete") deleteCurrent();
       };

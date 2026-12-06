@@ -1096,6 +1096,120 @@
       filter: brightness(.96);
     }
 
+
+    /* images library, viewer and share dialog */
+    .c2-images-btn {
+      display: flex; align-items: center; gap: 9px; width: 100%;
+      padding: 9px 10px; border: 0; border-radius: 9px;
+      background: transparent; color: #41506a; font: inherit; font-size: 13px;
+      text-align: left; cursor: pointer;
+    }
+    .c2-images-btn:hover { background: #eef3ff; }
+    .c2-images-btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+    .c2-images-count {
+      margin-left: auto; min-width: 20px; padding: 1px 7px; border-radius: 999px;
+      background: #eaf1ff; color: #1d4f8c; font-size: 10.5px; font-weight: 700; text-align: center;
+    }
+    .c2-images-count[data-empty="1"] { opacity: .45; }
+    .c2-images-box {
+      width: min(760px, 100%); max-height: min(84vh, 760px);
+      display: flex; flex-direction: column; padding: 18px;
+    }
+    .c2-images-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .c2-images-head p { margin: 2px 0 0; }
+    .c2-modal-x {
+      width: 34px; height: 34px; border: 1px solid #e3eaf6; border-radius: 9px;
+      background: #fff; color: #5b6776; font-size: 20px; line-height: 1; cursor: pointer;
+    }
+    .c2-modal-x:hover { background: #f2f6fd; }
+    .c2-images-tabs { display: flex; gap: 6px; margin: 0 0 12px; }
+    .c2-images-tabs button {
+      border: 1px solid #e3eaf6; background: #fff; color: #5b6776;
+      border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 11.5px;
+      font-weight: 600; cursor: pointer;
+    }
+    .c2-images-tabs button.on { background: #eef3ff; color: #1d4f8c; border-color: #cfdcf2; }
+    .c2-image-chat { color: #9aa8bc; font-size: 10px; line-height: 1.25; display: block; }
+    .c2-images-grid {
+
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px; overflow-y: auto; padding: 2px 2px 8px; min-height: 120px;
+    }
+    .c2-image-card { border: 1px solid #e3eaf6; border-radius: 14px; overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+    .c2-image-thumb { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1 / 1; padding: 0; border: 0; background: #f4f7fd; cursor: zoom-in; overflow: hidden; }
+    .c2-image-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; transition: transform .2s; }
+    .c2-image-thumb:hover img { transform: scale(1.04); }
+    .c2-image-meta { padding: 8px 9px 9px; display: grid; gap: 5px; }
+    .c2-image-meta time { color: #7b8aa3; font-size: 10.5px; }
+    .c2-image-meta p { margin: 0; color: #41506a; font-size: 11.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .c2-image-actions { display: flex; gap: 6px; }
+    .c2-image-actions button {
+      flex: 1; border: 1px solid #e3eaf6; background: #fff; color: #41506a;
+      border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 10.5px; cursor: pointer;
+    }
+    .c2-image-actions button:hover { background: #f2f6fd; }
+    .c2-images-empty { color: #7b8aa3; font-size: 13px; text-align: center; padding: 30px 12px; }
+    .c2-images-empty[hidden] { display: none; }
+
+    .c2-viewer-box {
+      width: min(880px, 100%); max-height: min(90vh, 860px);
+      display: flex; flex-direction: column; gap: 10px;
+      background: #fff; border: 1px solid var(--line); border-radius: 20px;
+      padding: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+    }
+    .c2-viewer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .c2-viewer-head h3 { margin: 0; font-family: "Baloo 2", sans-serif; color: var(--navy); font-size: 20px; }
+    .c2-viewer-head p { margin: 2px 0 0; color: #7b8aa3; font-size: 11.5px; }
+    .c2-viewer-box img { max-width: 100%; max-height: 62vh; object-fit: contain; border-radius: 12px; background: #f4f7fd; margin: 0 auto; }
+    .c2-viewer-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+    .c2-viewer-actions button, .c2-viewer-actions a {
+      border: 1px solid #e3eaf6; background: #fff; color: #41506a;
+      padding: 8px 12px; border-radius: 9px; font: inherit; font-size: 12.5px; font-weight: 600;
+      text-decoration: none; cursor: pointer;
+    }
+    .c2-viewer-actions button:hover, .c2-viewer-actions a:hover { background: #f2f6fd; }
+    .c2-viewer-actions .primary, .c2-share-actions .primary {
+      background: linear-gradient(135deg, #ffb703, #fb8500); border-color: transparent; color: #0b2545;
+    }
+    .c2-viewer-actions .primary:hover, .c2-share-actions .primary:hover {
+      filter: brightness(.97); background: linear-gradient(135deg, #ffb703, #fb8500);
+    }
+    .c2-share-actions { flex-wrap: wrap; }
+    .c2-share-actions .danger-outline { color: #b42318; border-color: #f3c9c5; background: #fff; }
+    .c2-share-actions .danger-outline:hover { background: #fef3f2; }
+
+    [data-theme="dark"] .c2-images-tabs button { background: #1a2942; border-color: #2a3d5c; color: #c7d6ec; }
+    [data-theme="dark"] .c2-images-tabs button.on { background: #1d3355; border-color: #2f4a70; color: #cfe0ff; }
+    [data-theme="dark"] .c2-image-chat { color: #8fa0bb; }
+    [data-theme="dark"] .c2-images-btn { color: #c7d6ec; }
+    [data-theme="dark"] .c2-images-btn:hover { background: #17263d; }
+    [data-theme="dark"] .c2-images-count { background: #1d3355; color: #cfe0ff; }
+    [data-theme="dark"] .c2-modal-x { background: #1a2942; border-color: #2a3d5c; color: #c7d6ec; }
+    [data-theme="dark"] .c2-modal-x:hover { background: #24344f; }
+    [data-theme="dark"] .c2-image-card { background: #152238; border-color: #24344f; }
+    [data-theme="dark"] .c2-image-thumb { background: #1a2942; }
+    [data-theme="dark"] .c2-image-meta p { color: #c7d6ec; }
+    [data-theme="dark"] .c2-image-meta time { color: #9fb0c8; }
+    [data-theme="dark"] .c2-image-actions button { background: #1a2942; border-color: #2a3d5c; color: #c7d6ec; }
+    [data-theme="dark"] .c2-image-actions button:hover { background: #24344f; }
+    [data-theme="dark"] .c2-viewer-box { background: #152238; border-color: #24344f; }
+    [data-theme="dark"] .c2-viewer-head h3 { color: #e9f0fb; }
+    [data-theme="dark"] .c2-viewer-head p { color: #9fb0c8; }
+    [data-theme="dark"] .c2-viewer-box img { background: #0f1a2b; }
+    [data-theme="dark"] .c2-viewer-actions button, [data-theme="dark"] .c2-viewer-actions a { background: #1a2942; border-color: #2a3d5c; color: #c7d6ec; }
+    [data-theme="dark"] .c2-viewer-actions button:hover, [data-theme="dark"] .c2-viewer-actions a:hover { background: #24344f; }
+    [data-theme="dark"] .c2-share-actions .danger-outline { background: #2a1b1b; border-color: #5b2a2a; color: #ffb4ab; }
+
+    @media (max-width: 600px) {
+      .c2-images-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .c2-images-box { padding: 14px; }
+      .c2-viewer-box { padding: 12px; }
+      .c2-viewer-box img { max-height: 52vh; }
+    }
+
+    img.attach.chat-image { cursor: zoom-in; transition: transform .2s ease, box-shadow .2s ease; }
+    img.attach.chat-image:hover { transform: scale(1.01); box-shadow: 0 8px 24px rgba(11, 37, 69, .18); }
+
 </style>
 </head>
 <body class="chat-page">
@@ -1152,6 +1266,11 @@
         <a href="glossary.html"><span>📖</span> Glossary</a>
       </div>
 
+      <button class="c2-images-btn" id="imagesBtn" type="button" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+        <span>Images</span>
+        <span class="c2-images-count" id="imagesCount" data-empty="1">0</span>
+      </button>
       <button class="c2-recents-toggle" id="recentsToggle" type="button" aria-expanded="true">
         <span>Recents</span><span class="chev">⌄</span>
       </button>
@@ -1183,6 +1302,7 @@
             <div class="c2-more" id="moreMenu" hidden>
               <button type="button" data-more="new"><span>+</span> New chat</button>
               <button type="button" data-more="copy"><span>⧉</span> Copy conversation</button>
+              <button type="button" data-more="share"><span>↗</span> Share chat</button>
               <button type="button" data-more="rename"><span>✎</span> Rename chat</button>
               <button type="button" data-more="delete"><span>🗑</span> Delete chat</button>
             </div>
@@ -1242,6 +1362,55 @@
     </div>
   </div>
 
+  <div class="c2-modal" id="imagesModal" hidden>
+    <div class="c2-modal-box c2-images-box" role="dialog" aria-modal="true" aria-labelledby="imagesTitle">
+      <div class="c2-images-head">
+        <div>
+          <h3 id="imagesTitle">Images in this chat</h3>
+          <p id="imagesSub">Saved to your PaperBuddy VPS image library.</p>
+        </div>
+        <button class="c2-modal-x" id="imagesClose" type="button" aria-label="Close images">&times;</button>
+      </div>
+      <div class="c2-images-tabs" role="tablist" aria-label="Image library scope">
+        <button type="button" id="imagesTabChat" class="on" role="tab" aria-selected="true">This chat</button>
+        <button type="button" id="imagesTabAll" role="tab" aria-selected="false">All chats</button>
+      </div>
+      <div class="c2-images-grid" id="imagesGrid"></div>
+      <p class="c2-images-empty" id="imagesEmpty" hidden>Send an image in this chat and it will appear here.</p>
+    </div>
+  </div>
+
+  <div class="c2-modal" id="imageViewer" hidden>
+    <div class="c2-viewer-box" role="dialog" aria-modal="true" aria-labelledby="imageViewerTitle">
+      <div class="c2-viewer-head">
+        <div>
+          <h3 id="imageViewerTitle">Chat image</h3>
+          <p id="imageViewerSub">Shared from your PaperBuddy VPS library.</p>
+        </div>
+        <button class="c2-modal-x" id="imageViewerClose" type="button" aria-label="Close image">&times;</button>
+      </div>
+      <img id="imageViewerImg" alt="Shared chat image">
+      <div class="c2-viewer-actions">
+        <button type="button" id="imageCopyLink">Copy link</button>
+        <a id="imageOpenLink" href="#" target="_blank" rel="noopener">Open image</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="c2-modal" id="shareModal" hidden>
+    <div class="c2-modal-box" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <h3 id="shareTitle">Share this chat</h3>
+      <p id="shareText">Anyone with this link can view this chat read-only.</p>
+      <input id="shareLink" type="text" readonly>
+      <div class="c2-modal-actions c2-share-actions">
+        <button type="button" id="shareDisable" class="danger-outline">Disable link</button>
+        <button type="button" id="shareOpen">Open</button>
+        <button type="button" id="shareCopy" class="primary">Copy link</button>
+        <button type="button" id="shareClose">Close</button>
+      </div>
+    </div>
+  </div>
+
   <script src="assets/library.js"></script>
   <script src="assets/site.js"></script>
   <script src="assets/glass.js"></script>
@@ -1251,6 +1420,7 @@
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/mhchem.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script src="assets/markdown.js"></script>
   <script src="assets/chat2.js"></script>
 </body>
 </html>
