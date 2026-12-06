@@ -1065,6 +1065,9 @@
     .c2-ico { display: none; pointer-events: none; }
     @media (min-width: 861px) {
       .c2-sidebar-toggle { display: grid; }
+      body.chat-page .c2-sidebar-toggle { position: absolute; top: 9px; left: 14px; }
+      body.chat-page .c2-bar { padding-left: 52px; }
+      body.chat-page .c2-brand-row { padding-left: 46px; }
       body.chat-page .c2.sidebar-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
       body.chat-page .c2.sidebar-collapsed .c2-side {
         position: absolute; left: 0; top: 0; bottom: 0; width: 300px; height: 100%;
@@ -1077,7 +1080,6 @@
         opacity: 1; transform: none; pointer-events: auto; visibility: visible;
         transition: opacity .2s ease, transform .2s ease, visibility 0s;
       }
-      body.chat-page .c2.sidebar-collapsed.sidebar-peek .c2-brand-row { padding-left: 46px; }
       body.chat-page .c2.sidebar-collapsed .c2-main { grid-column: 1 / -1; }
       body.chat-page .c2.sidebar-collapsed .c2-ico-expand { display: block; }
       body.chat-page .c2:not(.sidebar-collapsed) .c2-ico-collapse { display: block; }
