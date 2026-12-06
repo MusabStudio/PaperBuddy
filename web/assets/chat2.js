@@ -115,7 +115,7 @@
 
   function emptyHTML() {
     return `<div class="c2-empty" id="empty">
-      <div class="c2-mark">S</div>
+      <div class="c2-mark">Z</div>
       <h2>How can I help today?</h2>
       <p class="section-sub">Ask anything about your HSSC subjects — or start with a suggestion.</p>
       <div class="c2-suggestions">
@@ -246,6 +246,7 @@
       danger: true,
     });
     if (!ok) return;
+    if (streaming && controller) controller.abort();
     try {
       await fetch("/api/chat2/" + chatId, { method: "DELETE", credentials: "same-origin" });
       chatId = null;
@@ -258,10 +259,53 @@
   /* ---------- helpers ---------- */
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
+  function texHTML(tex, display) {
+    if (!window.katex || !window.katex.renderToString) return "";
+    try {
+      return window.katex.renderToString(tex, {
+        displayMode: !!display,
+        throwOnError: false,
+        strict: false,
+      });
+    } catch {
+      return "";
+    }
+  }
+
   function md(text) {
-    let s = esc(text);
-    // fenced code
-    s = s.replace(/```(\w*)\n([\s\S]*?)```/g, (m, lang, code) => `<pre><code>${code.trim()}</code></pre>`);
+    const math = [];
+    const code = [];
+    let s = String(text == null ? "" : text);
+
+    // Protect code and maths before markdown/newline conversion. Without this,
+    // multi-line display maths is split by <br> and KaTeX cannot render it.
+    s = s.replace(/```(\w*)\n([\s\S]*?)```/g, (m, lang, body) => {
+      const i = code.length;
+      code.push(body.trim());
+      return "\u0000C" + i + "\u0000";
+    });
+    s = s.replace(/\$\$([\s\S]+?)\$\$/g, (m, tex) => {
+      const i = math.length;
+      math.push({ tex: tex.trim(), display: true });
+      return "\u0000M" + i + "\u0000";
+    });
+    s = s.replace(/\\\[([\s\S]+?)\\\]/g, (m, tex) => {
+      const i = math.length;
+      math.push({ tex: tex.trim(), display: true });
+      return "\u0000M" + i + "\u0000";
+    });
+    s = s.replace(/\\\(([\s\S]+?)\\\)/g, (m, tex) => {
+      const i = math.length;
+      math.push({ tex: tex.trim(), display: false });
+      return "\u0000M" + i + "\u0000";
+    });
+    s = s.replace(/(^|[^$])\$([^$\n]+?)\$(?!\$)/g, (m, lead, tex) => {
+      const i = math.length;
+      math.push({ tex: tex.trim(), display: false });
+      return lead + "\u0000M" + i + "\u0000";
+    });
+
+    s = esc(s);
     // headings
     s = s.replace(/^#{1,6}\s*(.+)$/gm, "<strong>$1</strong>");
     // bold / italic
@@ -278,34 +322,19 @@
       return html + "</tbody></table>";
     });
     // lists
-    s = s.replace(/(?:^|\n)[-*]\s+(.+)/g, (m, item) => "\n• " + item);
+    s = s.replace(/(?:^|\n)[ \t]*[-*+]\s+(.+)/g, (m, item) => "\n\u2022 " + item);
     s = s.replace(/\n/g, "<br>");
+    s = s.replace(/\u0000C(\d+)\u0000/g, (m, i) => `<pre><code>${esc(code[+i])}</code></pre>`);
+    s = s.replace(/\u0000M(\d+)\u0000/g, (m, i) => {
+      const item = math[+i];
+      const html = texHTML(item.tex, item.display);
+      return html || esc(item.display ? "\\[" + item.tex + "\\]" : "\\(" + item.tex + "\\)");
+    });
     return s;
-  }
-
-  function renderMath(node) {
-    if (!window.renderMathInElement) {
-      window.addEventListener("load", () => renderMath(node), { once: true });
-      return;
-    }
-    try {
-      window.renderMathInElement(node, {
-        delimiters: [
-          { left: "$$", right: "$$", display: true },
-          { left: "\\[", right: "\\]", display: true },
-          { left: "$", right: "$", display: false },
-          { left: "\\(", right: "\\)", display: false },
-        ],
-        throwOnError: false,
-        strict: false,
-        ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"],
-      });
-    } catch {}
   }
 
   function paint(bubble, text) {
     bubble.innerHTML = md(text);
-    renderMath(bubble);
   }
 
   function scheduleStreamPaint(bubble, text) {
@@ -487,6 +516,7 @@
   }
 
   async function openChat(id) {
+    if (streaming && controller) controller.abort();
     try {
       const data = await UI.api("/chat2/" + id);
       chatId = id;
@@ -495,7 +525,7 @@
       msgs.innerHTML = "";
       (data.messages || []).forEach((m) => {
         const mm = metaOf(m.meta);
-        addMessage(m.role, m.content, { id: m.id, image: mm.image, model: mm.image ? "MiMo V2.6 Flash" : null });
+        addMessage(m.role, m.content, { id: m.id, image: mm.image });
       });
       if (!(data.messages || []).length) msgs.innerHTML = '<div class="c2-empty"><h2>Studify</h2><p class="section-sub">Ask anything — or start with:</p></div>';
       loadList($("search").value.trim());
@@ -540,24 +570,6 @@
 
   /* ---------- attachments ---------- */
   let uploading = false;
-
-  const prettyModel = (id) => {
-    if (!id) return "AI";
-    if (/deepseek/i.test(id)) return "DeepSeek V4.1";
-    if (/mimo/i.test(id)) return "MiMo V2.6 Flash";
-    if (/gpt-6-luna/i.test(id)) return "GPT-6 Luna";
-    return id;
-  };
-
-  async function loadModels() {
-    if (!document.getElementById("modelText") || !document.getElementById("modelVision")) return;
-    try {
-      const c = await UI.api("/capabilities");
-      $("modelText").textContent = prettyModel(c.model);
-      $("modelVision").textContent = "👁 " + prettyModel(c.visionModel || "mimo-v2.6-flash");
-    } catch {}
-  }
-
 
   function clearAttachment(revoke = true) {
     pendingImage = null;
@@ -652,12 +664,11 @@
     const isPdf = f.type === "application/pdf";
 
     if (!isImage && !isPdf) return UI.toast("Only JPG, PNG, WebP or PDF");
-    if (isImage && f.size > 4 * 1024 * 1024) return UI.toast("Image must be under 4 MB");
+    if (isImage && f.size > 5 * 1024 * 1024) return UI.toast("Image must be under 5 MB");
     if (isPdf && f.size > 10 * 1024 * 1024) return UI.toast("PDF must be under 10 MB");
 
     try {
       let blob = f, ext = "jpg", label = f.name, size = (f.size / 1024).toFixed(0) + " KB";
-      let previewUrl = "";
 
       if (isPdf) {
         UI.toast("Reading PDF…");
@@ -726,8 +737,7 @@
         img.alt = "attached image";
         userRow.bubble.appendChild(img);
       }
-      // clear the composer but keep the blob URL alive for the bubble above
-      clearAttachment(false);
+      clearAttachment();
     }
 
     const t = typingBubble();
@@ -759,8 +769,8 @@
         const data = await res.json().catch(() => ({}));
         t.remove();
         handled = true;
-        const replyText = data.reply || data.error || "No answer.";
-        addMessage("assistant", replyText, { model: data.image ? "MiMo V2.6 Flash" : null });
+        const replyText = data.reply || data.message || data.error || "No answer.";
+        addMessage("assistant", replyText, { id: data.id });
         if (data.title) setTitle(data.title);
         if (data.wall && UI.wallBreak) UI.wallBreak();
         loadList();
@@ -801,6 +811,7 @@
             ensureRow();
             clearTimeout(streamPaintTimer);
             streamPaintTimer = null;
+            if (!full) full = "No answer came back. Try again.";
             paint(bubble, full);
             actions(row, { content: full, id: evt.id, bubble });
             if (evt.title) setTitle(evt.title);
@@ -844,7 +855,15 @@
       sendBtn.setAttribute("aria-label", "Send");
       sendBtn.classList.remove("stop");
       if (t.isConnected) t.remove();
-      if (!row && !full && !handled) addMessage("assistant", "No answer came back. Try again.");
+      if (!handled && (!row || !full)) {
+        if (row && bubble) {
+          full = "No answer came back. Try again.";
+          paint(bubble, full);
+          actions(row, { content: full, bubble });
+        } else {
+          addMessage("assistant", "No answer came back. Try again.");
+        }
+      }
     }
   }
 
@@ -1004,6 +1023,5 @@
       paintUser(me.user);
     } catch { return; }
     await loadList();
-    loadModels();
   })();
 })();

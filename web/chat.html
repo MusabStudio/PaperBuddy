@@ -1088,6 +1088,14 @@
       .c2-sidebar-toggle { display: none !important; }
     }
 
+/* keep the send button readable on hover (was dark-on-dark) */
+    .send-btn:hover,
+    [data-theme="dark"] .send-btn:hover {
+      background: linear-gradient(135deg, #ffb703, #fb8500);
+      color: #0b2545;
+      filter: brightness(.96);
+    }
+
 </style>
 </head>
 <body class="chat-page">
