@@ -19,7 +19,7 @@
   var topics = blocks.reduce(function (n, b) { return n + b.topics.length; }, 0);
   if (statEl) {
     statEl.textContent = total + " formulas across " + topics +
-      " topics for ZUEB, BIEK and Sindh board students. Typeset with KaTeX, the same engine as PaperBuddy AI.";
+      " topics for ZUEB, BIEK and Sindh board students. Typeset with KaTeX, the same engine as Studify.";
   }
 
   var state = { q: "", subject: "all" };

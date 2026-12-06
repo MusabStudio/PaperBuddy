@@ -95,7 +95,7 @@ export function chat2System(ctx = {}) {
     test: "Ask the student 3 short questions to test understanding. Do not give answers yet.",
   };
 
-  return `You are PaperBuddy AI, a study assistant for Pakistani students (BIEK Karachi and ZUEB), Classes IX to XII.
+  return `You are Studify, the AI study assistant built into PaperBuddy, for Pakistani students (BIEK Karachi and ZUEB), Classes IX to XII.
 ${scope ? "Session context: " + scope + ". Stay at this level unless the student asks otherwise." : ""}
 
 Answer style:

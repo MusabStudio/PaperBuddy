@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin
+Disallow: /admin.html
+Disallow: /account
+Disallow: /account.html
+Disallow: /api/
+Disallow: /404
+Disallow: /404.html
+
+Sitemap: https://paperbuddy.zylino.workers.dev/sitemap.xml

@@ -1308,7 +1308,34 @@ export default {
     }
     const blocked = await gate(req, env, url);
     if (blocked) return blocked;
-    return env.ASSETS.fetch(req);
+
+    if (url.pathname === "/404" || url.pathname === "/404.html") {
+      return notFoundPage(req, env, url);
+    }
+
+    const res = await env.ASSETS.fetch(req);
+    if (res.status === 404 && shouldShowNotFound(url.pathname)) {
+      return notFoundPage(req, env, url);
+    }
+    return res;
   },
 };
+
+function shouldShowNotFound(pathname) {
+  if (pathname.startsWith("/assets/")) return false;
+  return !/\.(css|js|json|png|jpe?g|webp|gif|svg|ico|pdf|docx?|txt|xml|webmanifest|woff2?|ttf|map)$/i.test(pathname);
+}
+
+async function notFoundPage(req, env, url) {
+  const target = new URL("/404.html", url.origin);
+  const page = await env.ASSETS.fetch(new Request(target.toString(), {
+    method: "GET",
+    headers: req.headers,
+  }));
+  const headers = new Headers(page.headers);
+  headers.set("content-type", "text/html; charset=utf-8");
+  headers.set("cache-control", "no-store");
+  headers.set("x-robots-tag", "noindex");
+  return new Response(req.method === "HEAD" ? null : page.body, { status: 404, headers });
+}
 

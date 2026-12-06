@@ -110,7 +110,7 @@
     if (role === "assistant") {
       const tag = document.createElement("div");
       tag.className = "msg-tag";
-      tag.textContent = (meta && meta.model) || ($("modelText") ? $("modelText").textContent : "PaperBuddy AI");
+      tag.textContent = (meta && meta.model) || ($("modelText") ? $("modelText").textContent : "Studify");
       row.appendChild(tag);
       actions(row, { content: text, id: meta && meta.id });
     }
@@ -198,7 +198,7 @@
             await fetch("/api/chat2/" + c.id, { method: "DELETE", credentials: "same-origin" });
             if (c.id === chatId) {
               chatId = null;
-              msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask anything — or start with:</p></div>';
+              msgs.innerHTML = '<div class="c2-empty"><h2>Studify</h2><p class="section-sub">Ask anything — or start with:</p></div>';
             }
             loadList($("search").value.trim());
           } catch { UI.toast("Could not delete"); }
@@ -222,7 +222,7 @@
         const mm = metaOf(m.meta);
         addMessage(m.role, m.content, { id: m.id, image: mm.image, model: mm.image ? "MiMo V2.6 Flash" : null });
       });
-      if (!(data.messages || []).length) msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask anything — or start with:</p></div>';
+      if (!(data.messages || []).length) msgs.innerHTML = '<div class="c2-empty"><h2>Studify</h2><p class="section-sub">Ask anything — or start with:</p></div>';
       loadList($("search").value.trim());
       closeDrawer();
       scroll();
@@ -245,7 +245,7 @@
     clearAttachment();
     $("input").value = "";
     $("input").style.height = "44px";
-    msgs.innerHTML = '<div class="c2-empty"><h2>PaperBuddy AI</h2><p class="section-sub">Ask anything — or start with:</p>' +
+    msgs.innerHTML = '<div class="c2-empty"><h2>Studify</h2><p class="section-sub">Ask anything — or start with:</p>' +
       '<div class="c2-quick">' +
       '<button data-action="explain">Explain this concept</button>' +
       '<button data-action="steps">Solve step by step</button>' +
@@ -603,7 +603,7 @@
     try {
       const me = await UI.api("/me");
       if (!me.user) {
-        UI.lockPanel(document.querySelector(".c2-main"), "Sign in to chat", "PaperBuddy AI is free with an account.");
+        UI.lockPanel(document.querySelector(".c2-main"), "Sign in to chat", "Studify is free with an account.");
         return;
       }
     } catch { return; }
