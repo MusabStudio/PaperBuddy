@@ -8,10 +8,24 @@
   let pendingImage = null;
   let previewUrl = null;
   let context = {};
+  let streamPaintTimer = null;
 
   const titleEl = $("c2Title");
+  const TITLE_STOP = new Set(["can","you","tell","me","what","is","the","a","an","of","to","in","on","for","and","or","if","how","why","please","explain","this","that","with","my","i","it","do","does","are","was","were","wht","cno","ellme","again"]);
+  function shortTitle(text) {
+    const clean = String(text || "").replace(/[^\p{L}\p{N}\s'-]/gu, " ").replace(/\s+/g, " ").trim();
+    if (!clean) return "New chat";
+    const words = clean.split(" ");
+    const picked = words.filter((w) => !TITLE_STOP.has(w.toLowerCase()));
+    const use = (picked.length ? picked : words).slice(0, 3).join(" ");
+    return (use.slice(0, 32) || "New chat").trim();
+  }
+  function displayTitle(text) {
+    const t = String(text || "").trim() || "New chat";
+    return t.length <= 30 ? t : shortTitle(t);
+  }
   function setTitle(title) {
-    if (titleEl) titleEl.textContent = (title && String(title).trim()) || "New chat";
+    if (titleEl) titleEl.textContent = displayTitle(title);
   }
 
   function texToPlain(tex) {
@@ -101,7 +115,7 @@
 
   function emptyHTML() {
     return `<div class="c2-empty" id="empty">
-      <div class="c2-mark">✳</div>
+      <div class="c2-mark">S</div>
       <h2>How can I help today?</h2>
       <p class="section-sub">Ask anything about your HSSC subjects — or start with a suggestion.</p>
       <div class="c2-suggestions">
@@ -132,6 +146,68 @@
     if (userEl) userEl.title = user ? user.email : "Sign in to save chats";
   }
 
+  const modalEl = $("c2Modal");
+  const modalTitle = $("c2ModalTitle");
+  const modalText = $("c2ModalText");
+  const modalInput = $("c2ModalInput");
+  const modalOk = $("c2ModalOk");
+  const modalCancel = $("c2ModalCancel");
+  let dialogResolve = null;
+
+  function closeDialog(value) {
+    if (!modalEl) return;
+    modalEl.hidden = true;
+    document.body.classList.remove("dialog-open");
+    const resolve = dialogResolve;
+    dialogResolve = null;
+    if (resolve) resolve(value);
+  }
+
+  function openDialog({ title, text, okLabel = "OK", danger = false, input = null } = {}) {
+    if (!modalEl) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      dialogResolve = resolve;
+      if (modalTitle) modalTitle.textContent = title || "Confirm";
+      if (modalText) modalText.textContent = text || "";
+      if (modalInput) {
+        const hasInput = input !== null && input !== undefined;
+        modalInput.hidden = !hasInput;
+        modalInput.value = hasInput ? String(input) : "";
+      }
+      if (modalOk) {
+        modalOk.textContent = okLabel;
+        modalOk.classList.toggle("danger", !!danger);
+      }
+      modalEl.hidden = false;
+      document.body.classList.add("dialog-open");
+      setTimeout(() => {
+        if (input !== null && input !== undefined && modalInput) {
+          modalInput.focus();
+          modalInput.select();
+        } else if (modalOk) {
+          modalOk.focus();
+        }
+      }, 40);
+    });
+  }
+
+  if (modalEl) {
+    if (modalCancel) modalCancel.onclick = () => closeDialog(modalInput && !modalInput.hidden ? null : false);
+    if (modalOk) modalOk.onclick = () => closeDialog(modalInput && !modalInput.hidden ? (modalInput.value.trim() || null) : true);
+    modalEl.addEventListener("click", (e) => {
+      if (e.target === modalEl) closeDialog(modalInput && !modalInput.hidden ? null : false);
+    });
+    if (modalInput) {
+      modalInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); modalOk.click(); }
+        if (e.key === "Escape") { e.preventDefault(); closeDialog(null); }
+      });
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !modalEl.hidden) closeDialog(modalInput && !modalInput.hidden ? null : false);
+    });
+  }
+
   async function copyConversation() {
     const rows = [...msgs.querySelectorAll(".msg-row")];
     if (!rows.length) return UI.toast("Nothing to copy yet");
@@ -146,11 +222,16 @@
   async function renameCurrent() {
     if (!chatId) return UI.toast("Open a chat first");
     const current = titleEl ? titleEl.textContent : "Chat";
-    const title = prompt("Rename chat", current);
-    if (!title || !title.trim()) return;
+    const title = await openDialog({
+      title: "Rename chat",
+      text: "Give this chat a short, clear name.",
+      okLabel: "Save",
+      input: current,
+    });
+    if (!title || !String(title).trim()) return;
     try {
-      await UI.api("/chat2/" + chatId + "/retitle", { method: "POST", body: JSON.stringify({ title: title.trim() }) });
-      setTitle(title.trim());
+      await UI.api("/chat2/" + chatId + "/retitle", { method: "POST", body: JSON.stringify({ title: String(title).trim() }) });
+      setTitle(String(title).trim());
       loadList($("search").value.trim());
       UI.toast("Renamed");
     } catch { UI.toast("Could not rename"); }
@@ -158,7 +239,13 @@
 
   async function deleteCurrent() {
     if (!chatId) return UI.toast("Open a chat first");
-    if (!confirm("Delete this chat?")) return;
+    const ok = await openDialog({
+      title: "Delete chat?",
+      text: "This chat and all its messages will be permanently removed.",
+      okLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await fetch("/api/chat2/" + chatId, { method: "DELETE", credentials: "same-origin" });
       chatId = null;
@@ -219,6 +306,14 @@
   function paint(bubble, text) {
     bubble.innerHTML = md(text);
     renderMath(bubble);
+  }
+
+  function scheduleStreamPaint(bubble, text) {
+    if (streamPaintTimer) return;
+    streamPaintTimer = setTimeout(() => {
+      streamPaintTimer = null;
+      if (bubble && text) paint(bubble, text);
+    }, 150);
   }
 
   function scroll() { msgs.scrollTop = msgs.scrollHeight; }
@@ -312,7 +407,7 @@
 
         const label = document.createElement("button");
         label.className = "c2-item" + (c.id === chatId ? " on" : "");
-        label.textContent = c.title || "New chat";
+        label.textContent = displayTitle(c.title || "New chat");
         label.title = c.title || "";
         label.onclick = () => openChat(c.id);
 
@@ -360,7 +455,13 @@
 
         del.onclick = async (e) => {
           e.stopPropagation();
-          if (!confirm("Delete this chat?")) return;
+          const ok = await openDialog({
+            title: "Delete chat?",
+            text: "This chat and all its messages will be permanently removed.",
+            okLabel: "Delete",
+            danger: true,
+          });
+          if (!ok) return;
           try {
             await fetch("/api/chat2/" + c.id, { method: "DELETE", credentials: "same-origin" });
             if (c.id === chatId) {
@@ -573,7 +674,7 @@
     }
   }
 
-  $("attach").onclick = () => $("file").click();
+  /* the + button opens the resource menu; see handlers below */
   $("file").addEventListener("change", (e) => {
     const f = e.target.files && e.target.files[0];
     e.target.value = "";
@@ -627,7 +728,9 @@
     const ac = new AbortController();
     controller = ac;
     streaming = true;
-    sendBtn.textContent = "Stop";
+    sendBtn.textContent = "■";
+    sendBtn.title = "Stop";
+    sendBtn.setAttribute("aria-label", "Stop");
     sendBtn.classList.add("stop");
 
     let full = "";
@@ -684,11 +787,13 @@
           if (evt.t) {
             ensureRow();
             full += evt.t;
-            bubble.textContent = full;
+            scheduleStreamPaint(bubble, full);
             scroll();
           }
           if (evt.done) {
             ensureRow();
+            clearTimeout(streamPaintTimer);
+            streamPaintTimer = null;
             paint(bubble, full);
             actions(row, { content: full, id: evt.id, bubble });
             if (evt.title) setTitle(evt.title);
@@ -696,12 +801,16 @@
           }
         }
       }
-      if (full && bubble && !row.dataset.painted) {
+      clearTimeout(streamPaintTimer);
+      streamPaintTimer = null;
+      if (full && bubble) {
         paint(bubble, full);
         row.dataset.painted = "1";
       }
     } catch (e) {
       if (e.name === "AbortError") {
+        clearTimeout(streamPaintTimer);
+        streamPaintTimer = null;
         if (full && row) {
           paint(bubble, full);
           const tag = document.createElement("div");
@@ -723,7 +832,9 @@
     } finally {
       streaming = false;
       controller = null;
-      sendBtn.textContent = "Send";
+      sendBtn.textContent = "↑";
+      sendBtn.title = "Send";
+      sendBtn.setAttribute("aria-label", "Send");
       sendBtn.classList.remove("stop");
       if (t.isConnected) t.remove();
       if (!row && !full && !handled) addMessage("assistant", "No answer came back. Try again.");
@@ -761,6 +872,27 @@
     $("input").focus();
   });
 
+
+
+  /* ---------- resource menu ---------- */
+  const resMenu = $("resMenu");
+  const attachBtn = $("attach");
+  if (resMenu && attachBtn) {
+    attachBtn.onclick = (e) => {
+      e.stopPropagation();
+      resMenu.hidden = !resMenu.hidden;
+    };
+    const attachItem = resMenu.querySelector('[data-res="attach"]');
+    if (attachItem) {
+      attachItem.onclick = () => {
+        resMenu.hidden = true;
+        $("file").click();
+      };
+    }
+    document.addEventListener("click", (e) => {
+      if (!resMenu.hidden && !resMenu.contains(e.target) && e.target !== attachBtn) resMenu.hidden = true;
+    });
+  }
 
   /* ---------- Claude-style controls ---------- */
   const newChatTop = $("newChatTop");

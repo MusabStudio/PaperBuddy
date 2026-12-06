@@ -782,6 +782,177 @@
     [data-theme="dark"] .m-actions button { color: #a3a39d; }
     [data-theme="dark"] .m-actions button:hover { background: #373733; color: #fff; }
 
+
+    /* ===== page-matched chat palette, S logo, resource menu and dialog ===== */
+    .c2-side { background: #f4f7fd; border-color: var(--line); }
+    .c2-main, .c2-msgs, .c2-bar, .c2-composer-wrap { background: #fff; }
+    .c2-new { background: #eef3ff; color: #0b2545; }
+    .c2-new:hover { background: #e4edff; }
+    .c2-plus { background: #fff; color: #0b2545; }
+    .c2-search-wrap:hover, .c2-links a:hover, .c2-item-row:hover, .c2-user-settings:hover { background: #eef3ff; }
+    .c2-search, .c2-links a, .c2-item { color: #41506a; }
+    .c2-item.on { background: #eaf1ff; color: #1d4f8c; }
+    .c2-tools button { color: #5b6776; background: transparent; }
+    .c2-tools button:hover { background: #e9eff9; color: #0b2545; }
+    .c2-user { border-color: #e7ecf6; }
+    .c2-title { color: #0b2545; }
+    .c2-icon-btn { background: #fff; border-color: #e3eaf6; color: #41506a; }
+    .c2-icon-btn:hover { background: #f2f6fd; }
+    .c2-more { background: #fff; border-color: var(--line); }
+    .c2-more button { color: #41506a; }
+    .c2-more button:hover { background: #f2f6fd; }
+    .c2-suggestion { background: #fff; border-color: #e3eaf6; }
+    .c2-suggestion:hover { background: #f7faff; border-color: #cfdcf2; }
+    .c2-suggestion strong { color: #0b2545; }
+    .c2-suggestion small { color: #7b8aa3; }
+    .c2-composer { background: #f4f7fd; border-color: #e3eaf6; }
+    .c2-composer textarea { color: #0b2545; }
+    .attach-btn { background: #fff; color: #41506a; }
+    .attach-btn:hover { background: #eef3ff; }
+    .send-btn {
+      width: 38px; height: 38px; padding: 0; border-radius: 50%;
+      display: grid; place-items: center; font-size: 20px; line-height: 1;
+      background: linear-gradient(135deg, #ffb703, #fb8500); color: #0b2545;
+    }
+    .send-btn:hover { filter: brightness(.97); }
+    .c2-disclaimer { color: #8a95a6; }
+
+    .c2-brand-mark {
+      width: 30px; height: 30px;
+      display: grid; place-items: center;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #ffb703, #fb8500) !important;
+      color: #0b2545 !important;
+      font-family: "Baloo 2", sans-serif;
+      font-size: 19px; font-weight: 800; line-height: 1;
+    }
+    .c2-mark {
+      width: 52px; height: 52px;
+      margin: 0 auto 14px;
+      display: grid; place-items: center;
+      border-radius: 15px;
+      background: linear-gradient(135deg, #ffb703, #fb8500);
+      color: #0b2545;
+      font-family: "Baloo 2", sans-serif;
+      font-size: 30px; font-weight: 800; line-height: 1;
+    }
+    .c2-avatar { background: #ffb703; color: #0b2545; }
+
+    /* keep chat rows inside the sidebar; no sideways scroll */
+    .c2-list { overflow-x: hidden; }
+    .c2-item-row { width: 100%; max-width: 100%; overflow: hidden; }
+    .c2-item { flex: 1 1 0; min-width: 0; max-width: calc(100% - 52px); }
+    .c2-tools { flex: 0 0 48px; width: 48px; justify-content: flex-end; }
+
+    /* resource menu */
+    .c2-composer-wrap { position: relative; }
+    .c2-res-menu {
+      position: absolute; left: 16px; bottom: calc(100% - 4px);
+      width: 250px; padding: 6px;
+      background: #fff; border: 1px solid var(--line);
+      border-radius: 14px; box-shadow: 0 18px 44px rgba(11, 37, 69, .18);
+      z-index: 30;
+    }
+    .c2-res-menu[hidden] { display: none; }
+    .c2-res-menu button, .c2-res-menu a {
+      display: flex; align-items: center; gap: 9px;
+      width: 100%; padding: 9px 10px;
+      border: 0; border-radius: 8px;
+      background: transparent; color: #41506a;
+      text-decoration: none; font: inherit; font-size: 13px;
+      text-align: left; cursor: pointer;
+    }
+    .c2-res-menu button:hover, .c2-res-menu a:hover { background: #f2f6fd; }
+    .c2-res-menu span { width: 18px; text-align: center; }
+
+    /* styled delete / rename dialog */
+    .c2-modal {
+      position: fixed; inset: 0; z-index: 140;
+      display: grid; place-items: center; padding: 16px;
+      background: rgba(4, 12, 24, .68);
+      backdrop-filter: blur(5px);
+    }
+    .c2-modal[hidden] { display: none; }
+    .c2-modal-box {
+      width: min(420px, 100%);
+      background: #fff; border: 1px solid var(--line);
+      border-radius: 20px; padding: 22px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+    }
+    .c2-modal-box h3 {
+      margin: 0 0 6px; color: var(--navy);
+      font-family: "Baloo 2", sans-serif; font-size: 22px;
+    }
+    .c2-modal-box p { margin: 0 0 16px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+    .c2-modal-box input {
+      width: 100%; padding: 10px 12px; margin-bottom: 16px;
+      border: 2px solid var(--line); border-radius: 10px;
+      font: inherit; background: #fff; color: #0b2545;
+    }
+    .c2-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .c2-modal-actions button {
+      border: 1px solid var(--line); background: #fff; color: #41506a;
+      padding: 9px 14px; border-radius: 10px;
+      font: inherit; font-weight: 600; cursor: pointer;
+    }
+    .c2-modal-actions button:hover { background: #f2f6fd; }
+    .c2-modal-actions .danger { background: #d92d20; border-color: #d92d20; color: #fff; }
+    .c2-modal-actions .danger:hover { background: #b42318; }
+    body.dialog-open { overflow: hidden; }
+
+    [data-theme="dark"] .c2-side { background: #111b2e; border-color: #24344f; }
+    [data-theme="dark"] .c2-main,
+    [data-theme="dark"] .c2-msgs,
+    [data-theme="dark"] .c2-bar,
+    [data-theme="dark"] .c2-composer-wrap { background: #0f1a2b; }
+    [data-theme="dark"] .c2-new { background: #1a2942; color: #e6eefc; }
+    [data-theme="dark"] .c2-new:hover { background: #24344f; }
+    [data-theme="dark"] .c2-plus { background: #24344f; color: #fff; }
+    [data-theme="dark"] .c2-search-wrap:hover,
+    [data-theme="dark"] .c2-links a:hover,
+    [data-theme="dark"] .c2-item-row:hover,
+    [data-theme="dark"] .c2-user-settings:hover { background: #17263d; }
+    [data-theme="dark"] .c2-search,
+    [data-theme="dark"] .c2-links a,
+    [data-theme="dark"] .c2-item { color: #c7d6ec; }
+    [data-theme="dark"] .c2-item.on { background: #1d3355; color: #fff; }
+    [data-theme="dark"] .c2-tools button { color: #9fb0c8; background: transparent; }
+    [data-theme="dark"] .c2-tools button:hover { background: #24344f; color: #fff; }
+    [data-theme="dark"] .c2-user { border-color: #24344f; }
+    [data-theme="dark"] .c2-title { color: #e9f0fb; }
+    [data-theme="dark"] .c2-icon-btn { background: #152238; border-color: #2a3d5c; color: #c7d6ec; }
+    [data-theme="dark"] .c2-icon-btn:hover { background: #1d3355; }
+    [data-theme="dark"] .c2-more { background: #152238; border-color: #2a3d5c; }
+    [data-theme="dark"] .c2-more button { color: #c7d6ec; }
+    [data-theme="dark"] .c2-more button:hover { background: #1d3355; }
+    [data-theme="dark"] .c2-suggestion { background: #152238; border-color: #24344f; }
+    [data-theme="dark"] .c2-suggestion:hover { background: #1a2b45; border-color: #2a3d5c; }
+    [data-theme="dark"] .c2-suggestion strong { color: #e9f0fb; }
+    [data-theme="dark"] .c2-suggestion small { color: #9fb0c8; }
+    [data-theme="dark"] .c2-composer { background: #152238; border-color: #2a3d5c; }
+    [data-theme="dark"] .c2-composer textarea { color: #e6eefc; }
+    [data-theme="dark"] .attach-btn { background: #1a2942; color: #c7d6ec; }
+    [data-theme="dark"] .attach-btn:hover { background: #24344f; }
+    [data-theme="dark"] .send-btn { background: linear-gradient(135deg, #ffb703, #fb8500); color: #0b2545; }
+    [data-theme="dark"] .c2-disclaimer { color: #9fb0c8; }
+    [data-theme="dark"] .bubble.bot { background: #152238; border-color: #2a3d5c; color: #e6eefc; }
+    [data-theme="dark"] .c2-res-menu { background: #152238; border-color: #2a3d5c; }
+    [data-theme="dark"] .c2-res-menu button,
+    [data-theme="dark"] .c2-res-menu a { color: #c7d6ec; }
+    [data-theme="dark"] .c2-res-menu button:hover,
+    [data-theme="dark"] .c2-res-menu a:hover { background: #1d3355; }
+    [data-theme="dark"] .c2-modal-box { background: #152238; border-color: #24344f; }
+    [data-theme="dark"] .c2-modal-box h3 { color: #e9f0fb; }
+    [data-theme="dark"] .c2-modal-box p { color: #9fb0c8; }
+    [data-theme="dark"] .c2-modal-box input { background: #0f1a2b; border-color: #2a3d5c; color: #e6eefc; }
+    [data-theme="dark"] .c2-modal-actions button { background: #1a2942; border-color: #2a3d5c; color: #c7d6ec; }
+    [data-theme="dark"] .c2-modal-actions .danger { background: #d92d20; border-color: #d92d20; color: #fff; }
+
+    @media (max-width: 860px) {
+      .c2-res-menu { left: 8px; width: calc(100% - 16px); }
+      .c2-item { max-width: calc(100% - 52px); }
+    }
+
   </style>
 </head>
 <body>
@@ -812,7 +983,7 @@
       </div>
 
       <div class="c2-brand-row">
-        <span class="c2-brand-mark">✳</span>
+        <span class="c2-brand-mark">S</span>
         <div><strong>Studify</strong><span>AI study assistant</span></div>
       </div>
 
@@ -871,7 +1042,7 @@
 
       <div class="c2-msgs" id="msgs">
         <div class="c2-empty" id="empty">
-          <div class="c2-mark">✳</div>
+          <div class="c2-mark">S</div>
           <h2>How can I help today?</h2>
           <p class="section-sub">Ask anything about your HSSC subjects — or start with a suggestion.</p>
           <div class="c2-suggestions">
@@ -885,6 +1056,15 @@
       </div>
 
       <div class="c2-composer-wrap">
+        <div class="c2-res-menu" id="resMenu" hidden>
+          <button type="button" data-res="attach"><span>📎</span> Attach image or PDF</button>
+          <a href="library.html"><span>📚</span> Library</a>
+          <a href="papers.html"><span>📄</span> Papers</a>
+          <a href="formula.html"><span>∑</span> Formula sheet</a>
+          <a href="practice.html"><span>✍️</span> Practice test</a>
+          <a href="practice-any.html"><span>🎯</span> Practice sets</a>
+          <a href="flashcards.html"><span>🧠</span> Flashcards</a>
+        </div>
         <form class="c2-composer" id="form">
           <button class="attach-btn" id="attach" type="button" title="Add an image or PDF" aria-label="Add an image or PDF">+</button>
           <input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden>
@@ -905,12 +1085,20 @@
     </section>
   </div>
 
-  <footer style="max-width:1180px;margin:0 auto">
-    <p class="disclosure">Built by a student. Code written with AI assistance; the board papers belong to ZUEB and BIEK.</p>
-    <p class="social"><a href="about.html">About</a> · <a href="formula.html">Formula sheet</a> · <a href="glossary.html">Glossary</a></p>
-    <p class="social"><a href="https://chat.whatsapp.com/IhXFPVTkwYl7p7kAQwhUQz" target="_blank" rel="noopener">WhatsApp community</a></p>
-  <p class="social"><a href="https://www.instagram.com/musabhussainoffical/" target="_blank" rel="noopener">Instagram</a></p>
-  </footer>
+
+
+
+  <div class="c2-modal" id="c2Modal" hidden>
+    <div class="c2-modal-box" role="dialog" aria-modal="true" aria-labelledby="c2ModalTitle">
+      <h3 id="c2ModalTitle">Delete chat?</h3>
+      <p id="c2ModalText">This chat and all its messages will be permanently removed.</p>
+      <input id="c2ModalInput" type="text" maxlength="60" hidden>
+      <div class="c2-modal-actions">
+        <button type="button" id="c2ModalCancel">Cancel</button>
+        <button type="button" id="c2ModalOk" class="danger">Delete</button>
+      </div>
+    </div>
+  </div>
 
   <script src="assets/library.js"></script>
   <script src="assets/site.js"></script>

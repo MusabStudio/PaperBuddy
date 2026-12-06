@@ -647,7 +647,7 @@ async function handleApi(req, env, url) {
         const data = await up.json();
         const reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "I could not read that image.";
         const mid = crypto.randomUUID();
-        const title = chat.title === "New chat" ? (userText || "Image question").slice(0, 48) : chat.title;
+        const title = chat.title === "New chat" ? shortChatTitle(userText || "Image question") : chat.title;
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
           .bind(mid, chatId, "assistant", reply, JSON.stringify({ image: imageId }), Date.now()).run();
         await env.DB.prepare("UPDATE chats SET updated_at = ?, title = ? WHERE id = ?")
@@ -714,7 +714,7 @@ async function handleApi(req, env, url) {
       try {
         const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: 2400, temperature: 0.4 });
         const id = crypto.randomUUID();
-        const title = chat.title === "New chat" ? userText.slice(0, 48) : chat.title;
+        const title = chat.title === "New chat" ? shortChatTitle(userText) : chat.title;
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
           .bind(id, chatId, "assistant", out, null, Date.now()).run();
         await env.DB.prepare("UPDATE chats SET updated_at = ?, title = ? WHERE id = ?")
@@ -754,7 +754,7 @@ async function handleApi(req, env, url) {
           }
         } catch (e) {}
 
-        const title = chat.title === "New chat" ? userText.slice(0, 48) : chat.title;
+        const title = chat.title === "New chat" ? shortChatTitle(userText) : chat.title;
         const mid = crypto.randomUUID();
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
           .bind(mid, chatId, "assistant", full || "(no answer)", null, Date.now()).run();
@@ -1248,6 +1248,16 @@ async function handleApi(req, env, url) {
 
 
 function chatIdSafe(v) { return v; }
+
+function shortChatTitle(text) {
+  const clean = String(text || "").replace(/[^\p{L}\p{N}\s'-]/gu, " ").replace(/\s+/g, " ").trim();
+  if (!clean) return "New chat";
+  const stop = new Set(["can", "you", "tell", "me", "what", "is", "the", "a", "an", "of", "to", "in", "on", "for", "and", "or", "if", "how", "why", "please", "explain", "this", "that", "with", "my", "i", "it", "do", "does", "are", "was", "were", "wht", "cno", "ellme", "again"]);
+  const words = clean.split(" ");
+  const picked = words.filter((w) => !stop.has(w.toLowerCase()));
+  const out = (picked.length ? picked : words).slice(0, 3).join(" ");
+  return out.slice(0, 32) || "New chat";
+}
 
 async function recordWeak(env, userId, topic) {
   if (!userId || !topic) return;
