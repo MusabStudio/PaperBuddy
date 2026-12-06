@@ -126,9 +126,10 @@
 
   function avatarMarkup(user, extraClass) {
     const avatar = user && /^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.avatar || "")) ? user.avatar : "";
+    const media = user && /^media:[\w.-]+$/.test(String(user.avatar || "")) ? String(user.avatar).slice(6) : "";
     const frame = user && /^frame-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.frame || "")) ? user.frame : "";
     const initial = esc(((user && user.name ? user.name[0] : "S") || "S").toUpperCase());
-    const src = avatar ? "/assets/avatars/" + avatar + ".png" : "";
+    const src = media ? "/api/media/" + media : avatar ? "/assets/avatars/" + avatar + ".png" : "";
     const deco = frame ? "/assets/decorations/deco-" + frame.slice(6) + ".png" : "";
     const img = src ? `<img class="avatar-img" src="${src}" alt="">` : `<span class="avatar-fallback">${initial}</span>`;
     const overlay = deco ? `<img class="avatar-deco" src="${deco}" alt="">` : "";

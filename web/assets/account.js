@@ -66,6 +66,9 @@
   ];
 
   function avatarSrc(user) {
+    if (user && /^media:[\w.-]+$/.test(String(user.avatar || ""))) {
+      return "/api/media/" + String(user.avatar).slice(6);
+    }
     const id = user && /^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.avatar || "")) ? user.avatar : "avatar-01";
     return "/assets/avatars/" + id + ".png";
   }
@@ -82,11 +85,21 @@
     const frames = $("frameGrid");
     if (!grid || !frames) return;
     const src = avatarSrc(user);
-    grid.innerHTML = AVATARS.map((id, i) => `
+    const customOn = /^media:/.test(String(user.avatar || ""));
+    const customCard = customOn
+      ? `<button class="avatar-option custom-avatar on" id="customAvatarBtn" type="button" title="Custom image">
+           ${window.UI.avatarMarkup(user)}<small>Custom</small>
+         </button>`
+      : `<button class="avatar-option custom-avatar" id="customAvatarBtn" type="button" title="Upload custom image">
+           <span class="custom-avatar-plus">+</span><small>Upload</small>
+         </button>`;
+    grid.innerHTML = customCard + AVATARS.map((id, i) => `
       <button class="avatar-option${user.avatar === id ? " on" : ""}" data-avatar="${id}" type="button" title="Avatar ${i + 1}">
         ${window.UI.avatarMarkup({ ...user, avatar: id, frame: "" })}
         <small>${i + 1}</small>
       </button>`).join("");
+    const customBtn = grid.querySelector("#customAvatarBtn");
+    if (customBtn) customBtn.onclick = () => $("customAvatarFile").click();
     frames.innerHTML = `
       <button class="frame-option${!user.frame ? " on" : ""}" data-frame="" type="button">
         ${framePreview(user, "")}<small>None</small>
@@ -111,6 +124,39 @@
     frames.querySelectorAll("[data-frame]").forEach((b) => {
       b.onclick = () => saveProfile({ frame: b.dataset.frame });
     });
+  }
+
+
+  async function uploadCustomAvatar(file) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return window.UI.toast("Image must be 5 MB or smaller");
+    try {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext("2d");
+      const scale = Math.max(512 / bitmap.width, 512 / bitmap.height);
+      const w = bitmap.width * scale;
+      const h = bitmap.height * scale;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.drawImage(bitmap, (512 - w) / 2, (512 - h) / 2, w, h);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      if (!blob) throw new Error("Could not process image");
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "x-ext": "jpg", "content-type": "application/octet-stream" },
+        body: blob,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.id) throw new Error(data.error || "Upload failed");
+      await saveProfile({ avatar: "media:" + data.id });
+      window.UI.toast("Profile picture updated");
+    } catch (e) {
+      window.UI.toast(e.message || "Could not upload image");
+    }
   }
 
   async function saveProfile(patch) {
@@ -187,6 +233,15 @@
       tb.appendChild(tr);
     });
     $("no-history").hidden = (data.attempts || []).length > 0;
+  }
+
+  const customFile = $("customAvatarFile");
+  if (customFile) {
+    customFile.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (file) uploadCustomAvatar(file);
+    });
   }
 
   async function load() {

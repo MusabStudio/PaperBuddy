@@ -1252,3 +1252,28 @@ html { color-scheme: light; }
 }
 .avatar-frame::before,
 .avatar-frame::after { display: none !important; }
+
+
+/* larger profile picker + custom upload tile */
+.profile-customize .avatar-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.profile-customize .frame-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.avatar-option .avatar-frame { --av-size: 64px; }
+.frame-option .avatar-frame { --av-size: 78px; }
+.profile-avatar .avatar-frame { --av-size: 96px; }
+.profile-avatar { width: 96px; height: 96px; }
+.frame-option { padding: 10px 8px; }
+.frame-option small { font-size: 10.5px; line-height: 1.25; min-height: 2.5em; }
+.avatar-option { padding: 10px 8px; }
+.custom-avatar-plus {
+  width: 64px; height: 64px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 2px dashed #cfd8e6;
+  background: #f7faff;
+  color: #7b8aa3;
+  font-size: 28px;
+  line-height: 1;
+}
+.custom-avatar:hover .custom-avatar-plus { border-color: var(--gold); color: var(--gold-2); background: #fff8e8; }
+[data-theme="dark"] .custom-avatar-plus { background: #17263d; border-color: #2a3d5c; color: #9fb0c8; }
+[data-theme="dark"] .custom-avatar:hover .custom-avatar-plus { background: #2a2413; border-color: #ffb703; color: #ffcf70; }

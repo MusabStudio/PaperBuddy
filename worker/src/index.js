@@ -512,7 +512,7 @@ async function handleApi(req, env, url) {
 
     const buf = await req.arrayBuffer();
     if (!buf || buf.byteLength === 0) return bad("Empty file.");
-    if (buf.byteLength > 4 * 1024 * 1024) return bad("Image is larger than 4 MB.", 413);
+    if (buf.byteLength > 5 * 1024 * 1024) return bad("Image is larger than 5 MB.", 413);
 
     const up = await fetch(String(env.MEDIA_URL).replace(/\/$/, "") + "/upload", {
       method: "POST",
@@ -1015,7 +1015,7 @@ async function handleApi(req, env, url) {
     const body = await req.json().catch(() => ({}));
     const avatar = String(body.avatar || "");
     const frame = String(body.frame || "");
-    if (avatar && !/^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(avatar)) return bad("Unknown avatar.", 400);
+    if (avatar && !/^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(avatar) && !/^media:[\w.-]+$/.test(avatar)) return bad("Unknown avatar.", 400);
     if (frame && !/^frame-(0[1-9]|[1-3][0-9]|40)$/.test(frame)) return bad("Unknown frame.", 400);
     await env.DB.prepare("UPDATE users SET avatar = ?, frame = ? WHERE id = ?")
       .bind(avatar, frame, user.id).run();
