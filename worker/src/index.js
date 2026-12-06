@@ -581,6 +581,8 @@ async function handleApi(req, env, url) {
     const imageId = String(body.image || "").replace(/[^\w.-]/g, "");
     let userText = String(body.content || "").slice(0, 4000);
 
+    let userMsgId = null;
+    let userMsgAt = Date.now();
     if (regenerate) {
       const lastUser = await env.DB.prepare(
         "SELECT content FROM chat_messages WHERE chat_id = ? AND role = 'user' ORDER BY created_at DESC LIMIT 1"
@@ -591,15 +593,36 @@ async function handleApi(req, env, url) {
       ).bind(chatId).run();
     } else {
       if (!userText.trim()) return bad("Message is empty.");
+      userMsgId = crypto.randomUUID();
+      userMsgAt = Date.now();
       await env.DB.prepare(
         "INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)"
-      ).bind(crypto.randomUUID(), chatId, "user", userText,
-             imageId ? JSON.stringify({ image: imageId }) : null, Date.now()).run();
+      ).bind(userMsgId, chatId, "user", userText,
+             imageId ? JSON.stringify({ image: imageId }) : null, userMsgAt).run();
     }
 
+    // Fourth-wall guard must run before any model call, including image requests.
+    if (/\bmusab\b|\bmuzab\b/i.test(userText)) {
+      const id = crypto.randomUUID();
+      await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
+        .bind(id, chatId, "assistant", WALL, JSON.stringify({ wall: true }), Date.now()).run();
+      return json({ reply: WALL, wall: true });
+    }
 
-    // ---- image understanding (MiMo) ----
-    if (imageId && env.MEDIA_URL) {
+    // Only block explicit "do my homework / assignment" requests. A normal
+    // "solve this question" should get a full worked answer.
+    const homeworkGuard = /(?:please\s+)?(do|write|complete|finish|make|solve)\b[\s\S]{0,60}\b(my|our)\b[\s\S]{0,20}\b(homework|assignment|project)\b/i;
+    if (homeworkGuard.test(userText)) {
+      const reply = "Let's work through it together. What have you tried so far, and where exactly does it get stuck? I'll give you the method and a hint rather than the finished assignment.";
+      const id = crypto.randomUUID();
+      await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
+        .bind(id, chatId, "assistant", reply, JSON.stringify({ guard: "homework" }), Date.now()).run();
+      return json({ reply, guard: "homework" });
+    }
+
+    // ---- image understanding (streamed when the provider supports SSE) ----
+    if (imageId) {
+      if (!env.MEDIA_URL) return bad("Image storage is not configured.", 503);
       const apiKey = env.AI_KEY || env.REFLECTION_API_KEY;
       if (!apiKey) return bad("AI key missing.", 503);
       const base = env.AI_BASE || AI_BASE;
@@ -613,65 +636,111 @@ async function handleApi(req, env, url) {
       const mime = imageId.endsWith(".png") ? "image/png" : imageId.endsWith(".webp") ? "image/webp" : "image/jpeg";
       const dataUrl = "data:" + mime + ";base64," + btoa(bin);
 
+      // Exclude the just-inserted user row: it is appended below with the image.
       const prior = await env.DB.prepare(
-        "SELECT role, content FROM chat_messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT 6"
-      ).bind(chatId).all();
+        "SELECT role, content FROM chat_messages WHERE chat_id = ? AND id != ? ORDER BY created_at DESC LIMIT 6"
+      ).bind(chatId, userMsgId || "").all();
       const history = (prior.results || []).reverse().map((m) => ({ role: m.role, content: m.content }));
 
       const system = chat2System({ mode: chat.mode, board: chat.board, klass: chat.klass, subject: chat.subject, chapter: chat.chapter, action });
       const ask = userText.trim() || "Read this image and explain what it shows. If it is a question, answer it.";
+      const imageInstruction = "The student attached an image. Follow all system rules exactly. Read the image carefully, answer the student's question, and show the working. Use LaTeX for all mathematics.";
 
-      try {
-        const up = await fetch(`${base}/chat/completions`, {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${apiKey}`,
-            "content-type": "application/json",
-            "x-opencode-session": crypto.randomUUID(),
-          },
-          body: JSON.stringify({
-            model: visionModel,
-            max_tokens: 1500,
-            temperature: 0.2,
-            messages: [
-              { role: "system", content: system },
-              ...history,
-              { role: "user", content: [
-                { type: "text", text: ask },
-                { type: "image_url", image_url: { url: dataUrl } },
-              ] },
-            ],
-          }),
-        });
-        if (!up.ok) throw new Error("vision_" + up.status);
-        const data = await up.json();
-        const reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "I could not read that image.";
+      const title = chat.title === "New chat" ? shortChatTitle(userText || "Image question") : chat.title;
+      const saveReply = async (reply) => {
         const mid = crypto.randomUUID();
-        const title = chat.title === "New chat" ? shortChatTitle(userText || "Image question") : chat.title;
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
-          .bind(mid, chatId, "assistant", reply, JSON.stringify({ image: imageId }), Date.now()).run();
+          .bind(mid, chatId, "assistant", reply, JSON.stringify({ vision: true }), Date.now()).run();
         await env.DB.prepare("UPDATE chats SET updated_at = ?, title = ? WHERE id = ?")
           .bind(Date.now(), title, chatId).run();
-        return json({ reply, image: imageId, title, id: mid });
-      } catch (e) {
+        return mid;
+      };
+
+      const visionMessages = [
+        { role: "system", content: system },
+        ...history,
+        { role: "user", content: [
+          { type: "text", text: imageInstruction + "\n\nStudent request: " + ask },
+          { type: "image_url", image_url: { url: dataUrl } },
+        ] },
+      ];
+      const callVision = (stream) => fetch(`${base}/chat/completions`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${apiKey}`,
+          "content-type": "application/json",
+          "x-opencode-session": crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          model: visionModel,
+          max_tokens: 2400,
+          temperature: 0.2,
+          stream,
+          messages: visionMessages,
+        }),
+      }).catch(() => null);
+
+      let up = await callVision(true);
+      if (!up || !up.ok) up = await callVision(false);
+      if (!up || !up.ok) {
         return json({ error: "vision_failed", message: "Could not read that image. Try a clearer photo." }, 502);
       }
-    }
 
-    const guard = /^(please\s+)?(solve|do|write|complete|finish|answer)\b[\s\S]{0,50}\b(this|it|my|the|question|assignment|homework|paper|test)\b/i;
-    if (chat.mode !== "general" && guard.test(userText)) {
-      const reply = "Let's work through it together. What have you tried so far, and where exactly does it get stuck? I'll give you the method and a hint rather than the finished answer.";
-      const id = crypto.randomUUID();
-      await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
-        .bind(id, chatId, "assistant", reply, JSON.stringify({ guard: "homework" }), Date.now()).run();
-      return json({ reply, guard: "homework" });
-    }
+      const upstreamType = up.headers.get("content-type") || "";
+      if (up.body && upstreamType.includes("text/event-stream")) {
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream({
+          async start(controller) {
+            const send = (obj) => {
+              try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`)); } catch {}
+            };
+            const reader = up.body.getReader();
+            const decoder = new TextDecoder();
+            let buf = "";
+            let full = "";
+            try {
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buf += decoder.decode(value, { stream: true });
+                let idx;
+                while ((idx = buf.indexOf("\n")) >= 0) {
+                  const line = buf.slice(0, idx).trim();
+                  buf = buf.slice(idx + 1);
+                  if (!line.startsWith("data:")) continue;
+                  const payload = line.slice(5).trim();
+                  if (!payload || payload === "[DONE]") continue;
+                  try {
+                    const j = JSON.parse(payload);
+                    const d = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+                    if (d) { full += d; send({ t: d }); }
+                  } catch {}
+                }
+              }
+            } catch {}
+            const mid = await saveReply(full || "I could not read that image.");
+            send({ done: true, title, id: mid });
+            try { controller.close(); } catch {}
+          },
+        });
+        return new Response(stream, {
+          headers: {
+            "content-type": "text/event-stream; charset=utf-8",
+            "cache-control": "no-store",
+            "x-accel-buffering": "no",
+          },
+        });
+      }
 
-    if (/\\bmusab\\b|\\bmuzab\\b/i.test(userText)) {
-      const id = crypto.randomUUID();
-      await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
-        .bind(id, chatId, "assistant", WALL, JSON.stringify({ wall: true }), Date.now()).run();
-      return json({ reply: WALL, wall: true });
+      // Some providers ignore stream:true and return one JSON object.
+      try {
+        const data = await up.json();
+        const reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "I could not read that image.";
+        const mid = await saveReply(reply);
+        return json({ reply, image: imageId, title, id: mid });
+      } catch {
+        return json({ error: "vision_failed", message: "Could not read that image. Try a clearer photo." }, 502);
+      }
     }
 
     const history = await env.DB.prepare(
@@ -812,9 +881,16 @@ async function handleApi(req, env, url) {
     const { content } = await req.json().catch(() => ({}));
     const text = String(content || "").slice(0, 8000);
     if (!text.trim()) return bad("Nothing to save.");
+    const safeChatId = chatIdSafe(c2s[1]);
+    // The streaming request may already have saved the same partial text when
+    // the client pressed Stop. Reuse it instead of creating a duplicate row.
+    const existing = await env.DB.prepare(
+      "SELECT id FROM chat_messages WHERE chat_id = ? AND role = 'assistant' AND content = ? ORDER BY created_at DESC LIMIT 1"
+    ).bind(safeChatId, text).first();
+    if (existing) return json({ ok: true, id: existing.id, deduped: true });
     const id = crypto.randomUUID();
     await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
-      .bind(id, chatIdSafe(c2s[1]), "assistant", text, JSON.stringify({ partial: true }), Date.now()).run();
+      .bind(id, safeChatId, "assistant", text, JSON.stringify({ partial: true }), Date.now()).run();
     await env.DB.prepare("UPDATE chats SET updated_at = ? WHERE id = ?").bind(Date.now(), c2s[1]).run();
     return json({ ok: true, id });
   }
