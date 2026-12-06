@@ -9,6 +9,165 @@
   let previewUrl = null;
   let context = {};
 
+  const titleEl = $("c2Title");
+  function setTitle(title) {
+    if (titleEl) titleEl.textContent = (title && String(title).trim()) || "New chat";
+  }
+
+  function texToPlain(tex) {
+    let s = String(tex || "");
+    s = s.replace(/\\ce\{([^{}]*)\}/g, "$1");
+    s = s.replace(/\\text\{([^{}]*)\}/g, "$1");
+    s = s.replace(/\\mathrm\{([^{}]*)\}/g, "$1");
+    s = s.replace(/\\operatorname\{([^{}]*)\}/g, "$1");
+    s = s.replace(/\\begin\{[^{}]*\}|\\end\{[^{}]*\}/g, "");
+    s = s.replace(/\\sqrt\[([^\]]+)\]\{([^{}]*)\}/g, "($1)√($2)");
+    s = s.replace(/\\sqrt\{([^{}]*)\}/g, "√($1)");
+    for (let i = 0; i < 3; i++) {
+      s = s.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)");
+    }
+    const greek = {
+      alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", zeta: "ζ",
+      eta: "η", theta: "θ", iota: "ι", kappa: "κ", lambda: "λ", mu: "μ",
+      nu: "ν", xi: "ξ", pi: "π", rho: "ρ", sigma: "σ", tau: "τ", upsilon: "υ",
+      phi: "φ", chi: "χ", psi: "ψ", omega: "ω", Gamma: "Γ", Delta: "Δ",
+      Theta: "Θ", Lambda: "Λ", Xi: "Ξ", Pi: "Π", Sigma: "Σ", Phi: "Φ",
+      Psi: "Ψ", Omega: "Ω"
+    };
+    s = s.replace(/\\(alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega)/g,
+      (m, k) => greek[k] || k);
+    const ops = {
+      pm: "±", mp: "∓", times: "×", cdot: "·", div: "÷", le: "≤", leq: "≤",
+      ge: "≥", geq: "≥", ne: "≠", neq: "≠", approx: "≈", equiv: "≡",
+      propto: "∝", infty: "∞", to: "→", rightarrow: "→", leftarrow: "←",
+      Rightarrow: "⇒", Leftarrow: "⇐", leftrightarrow: "↔", sum: "Σ",
+      prod: "∏", int: "∫", oint: "∮", partial: "∂", nabla: "∇",
+      angle: "∠", perp: "⊥", parallel: "∥", therefore: "∴", because: "∵"
+    };
+    s = s.replace(/\\(pm|mp|times|cdot|div|leq|le|geq|ge|neq|ne|approx|equiv|propto|infty|to|rightarrow|leftarrow|Rightarrow|Leftarrow|leftrightarrow|sum|prod|int|oint|partial|nabla|angle|perp|parallel|therefore|because)/g,
+      (m, k) => ops[k] || k);
+    s = s.replace(/\\left|\\right/g, "");
+    s = s.replace(/\\[,;:!]/g, " ");
+    s = s.replace(/\\quad|\\qquad/g, "  ");
+    const sup = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "n": "ⁿ", "+": "⁺", "-": "⁻" };
+    const supText = (d) => [...d].map((c) => sup[c] || c).join("");
+    s = s.replace(/\^\{([0-9n+\-]+)\}/g, (m, d) => supText(d));
+    s = s.replace(/\^([0-9n])/g, (m, d) => supText(d));
+    const sub = { "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉" };
+    const subText = (d) => [...d].map((c) => sub[c] || c).join("");
+    s = s.replace(/_\{([0-9]+)\}/g, (m, d) => subText(d));
+    s = s.replace(/_([0-9])/g, (m, d) => subText(d));
+    s = s.replace(/\\[a-zA-Z]+/g, (m) => m.slice(1));
+    s = s.replace(/&/g, " ").replace(/\\\\/g, " ").replace(/[{}]/g, "");
+    s = s.replace(/->/g, "→").replace(/<=>/g, "⇌");
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function extractCopyText(bubble) {
+    if (!bubble) return "";
+    const clone = bubble.cloneNode(true);
+    clone.querySelectorAll("img.attach").forEach((img) => img.replaceWith(document.createTextNode(" [image attached] ")));
+    clone.querySelectorAll(".katex").forEach((k) => {
+      const ann = k.querySelector('annotation[encoding="application/x-tex"]');
+      const tex = ann ? ann.textContent : k.textContent;
+      k.replaceWith(document.createTextNode(texToPlain(tex)));
+    });
+    clone.querySelectorAll(".katex-mathml").forEach((n) => n.remove());
+    clone.style.cssText = "position:fixed;left:-10000px;top:0;width:760px;white-space:pre-wrap;font:14px/1.5 sans-serif;";
+    document.body.appendChild(clone);
+    let text = clone.innerText || clone.textContent || "";
+    clone.remove();
+    return text.replace(/\r\n?/g, "\n").replace(/\u200b/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  }
+
+  async function copyText(value) {
+    const text = String(value || "").replace(/\r\n?/g, "\n").trim();
+    if (!text) return UI.toast("Nothing to copy");
+    try {
+      await navigator.clipboard.writeText(text);
+      UI.toast("Copied");
+      return;
+    } catch {}
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;left:-10000px;top:0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try { document.execCommand("copy"); UI.toast("Copied"); }
+    catch { UI.toast("Copy failed"); }
+    ta.remove();
+  }
+
+  function emptyHTML() {
+    return `<div class="c2-empty" id="empty">
+      <div class="c2-mark">✳</div>
+      <h2>How can I help today?</h2>
+      <p class="section-sub">Ask anything about your HSSC subjects — or start with a suggestion.</p>
+      <div class="c2-suggestions">
+        <button class="c2-suggestion" data-action="explain" type="button"><span>💡</span><div><strong>Explain a concept</strong><small>Break down a topic step by step</small></div></button>
+        <button class="c2-suggestion" data-action="steps" type="button"><span>∑</span><div><strong>Solve a problem</strong><small>Get the working, not just the answer</small></div></button>
+        <button class="c2-suggestion" data-action="exam" type="button"><span>📝</span><div><strong>Exam-style answer</strong><small>Write it the way the board wants</small></div></button>
+        <button class="c2-suggestion" data-action="practice" type="button"><span>🎯</span><div><strong>Practice questions</strong><small>Test yourself with five questions</small></div></button>
+        <button class="c2-suggestion" data-action="test" type="button"><span>🧠</span><div><strong>Test my understanding</strong><small>Let Studify quiz you</small></div></button>
+      </div>
+    </div>`;
+  }
+
+  function showEmpty() {
+    msgs.innerHTML = emptyHTML();
+    setTitle("New chat");
+  }
+
+  function paintUser(user) {
+    const name = (user && user.name) || "Guest";
+    const plan = user ? "Free plan" : "Sign in to save chats";
+    const avatar = $("c2Avatar");
+    const nameEl = $("c2UserName");
+    const planEl = $("c2UserPlan");
+    const userEl = $("c2User");
+    if (avatar) avatar.textContent = (name.trim()[0] || "S").toUpperCase();
+    if (nameEl) nameEl.textContent = name;
+    if (planEl) planEl.textContent = plan;
+    if (userEl) userEl.title = user ? user.email : "Sign in to save chats";
+  }
+
+  async function copyConversation() {
+    const rows = [...msgs.querySelectorAll(".msg-row")];
+    if (!rows.length) return UI.toast("Nothing to copy yet");
+    const parts = rows.map((row) => {
+      const role = row.classList.contains("user") ? "You" : "Studify";
+      const bubble = row.querySelector(".bubble");
+      return role + ":\n" + (extractCopyText(bubble) || "");
+    });
+    await copyText(parts.join("\n\n"));
+  }
+
+  async function renameCurrent() {
+    if (!chatId) return UI.toast("Open a chat first");
+    const current = titleEl ? titleEl.textContent : "Chat";
+    const title = prompt("Rename chat", current);
+    if (!title || !title.trim()) return;
+    try {
+      await UI.api("/chat2/" + chatId + "/retitle", { method: "POST", body: JSON.stringify({ title: title.trim() }) });
+      setTitle(title.trim());
+      loadList($("search").value.trim());
+      UI.toast("Renamed");
+    } catch { UI.toast("Could not rename"); }
+  }
+
+  async function deleteCurrent() {
+    if (!chatId) return UI.toast("Open a chat first");
+    if (!confirm("Delete this chat?")) return;
+    try {
+      await fetch("/api/chat2/" + chatId, { method: "DELETE", credentials: "same-origin" });
+      chatId = null;
+      showEmpty();
+      loadList($("search").value.trim());
+    } catch { UI.toast("Could not delete"); }
+  }
+
+
   /* ---------- helpers ---------- */
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
@@ -38,7 +197,10 @@
   }
 
   function renderMath(node) {
-    if (!window.renderMathInElement) return;
+    if (!window.renderMathInElement) {
+      window.addEventListener("load", () => renderMath(node), { once: true });
+      return;
+    }
     try {
       window.renderMathInElement(node, {
         delimiters: [
@@ -48,6 +210,7 @@
           { left: "\\(", right: "\\)", display: false },
         ],
         throwOnError: false,
+        strict: false,
         ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"],
       });
     } catch {}
@@ -67,8 +230,12 @@
     bar.innerHTML = '<button data-a="copy" title="Copy">Copy</button>' +
       '<button data-a="good" title="Helpful">👍</button>' +
       '<button data-a="bad" title="Not helpful">👎</button>';
-    bar.querySelector('[data-a="copy"]').onclick = async () => {
-      try { await navigator.clipboard.writeText(msg.content || ""); UI.toast("Copied"); } catch {}
+    const copyBtn = bar.querySelector('[data-a="copy"]');
+    copyBtn.onclick = async () => {
+      const bubble = row.querySelector(".bubble");
+      await copyText(extractCopyText(bubble) || msg.content || "");
+      copyBtn.textContent = "Copied";
+      setTimeout(() => { copyBtn.textContent = "Copy"; }, 1300);
     };
     const fb = async (v) => {
       if (!msg.id) return UI.toast("Save the chat first");
@@ -112,7 +279,7 @@
       tag.className = "msg-tag";
       tag.textContent = (meta && meta.model) || ($("modelText") ? $("modelText").textContent : "Studify");
       row.appendChild(tag);
-      actions(row, { content: text, id: meta && meta.id });
+      actions(row, { content: text, id: meta && meta.id, bubble });
     }
     scroll();
     return { row, bubble };
@@ -216,6 +383,7 @@
     try {
       const data = await UI.api("/chat2/" + id);
       chatId = id;
+      setTitle(data.chat && data.chat.title);
 
       msgs.innerHTML = "";
       (data.messages || []).forEach((m) => {
@@ -245,14 +413,7 @@
     clearAttachment();
     $("input").value = "";
     $("input").style.height = "44px";
-    msgs.innerHTML = '<div class="c2-empty"><h2>Studify</h2><p class="section-sub">Ask anything — or start with:</p>' +
-      '<div class="c2-quick">' +
-      '<button data-action="explain">Explain this concept</button>' +
-      '<button data-action="steps">Solve step by step</button>' +
-      '<button data-action="exam">Exam-style answer</button>' +
-      '<button data-action="practice">Give practice questions</button>' +
-      '<button data-action="test">Test my understanding</button>' +
-      '</div></div>';
+    showEmpty();
     loadList();
   };
 
@@ -490,6 +651,7 @@
         handled = true;
         const replyText = data.reply || data.error || "No answer.";
         addMessage("assistant", replyText, { model: data.image ? "MiMo V2.6 Flash" : null });
+        if (data.title) setTitle(data.title);
         if (data.wall && UI.wallBreak) UI.wallBreak();
         loadList();
         return;
@@ -528,7 +690,8 @@
           if (evt.done) {
             ensureRow();
             paint(bubble, full);
-            actions(row, { content: full, id: evt.id });
+            actions(row, { content: full, id: evt.id, bubble });
+            if (evt.title) setTitle(evt.title);
             loadList();
           }
         }
@@ -545,7 +708,7 @@
           tag.className = "msg-tag";
           tag.textContent = "stopped";
           row.appendChild(tag);
-          actions(row, { content: full });
+          actions(row, { content: full, bubble });
           fetch("/api/chat2/" + chatId + "/save", {
             method: "POST",
             headers: { "content-type": "application/json" },
@@ -597,6 +760,46 @@
     $("input").value = map[q.dataset.action] || "";
     $("input").focus();
   });
+
+
+  /* ---------- Claude-style controls ---------- */
+  const newChatTop = $("newChatTop");
+  if (newChatTop) newChatTop.onclick = () => $("newChat").click();
+
+  const moreMenuBtn = $("moreMenuBtn");
+  const moreMenu = $("moreMenu");
+  if (moreMenuBtn && moreMenu) {
+    moreMenuBtn.onclick = (e) => {
+      e.stopPropagation();
+      moreMenu.hidden = !moreMenu.hidden;
+    };
+    moreMenu.querySelectorAll("[data-more]").forEach((btn) => {
+      btn.onclick = () => {
+        moreMenu.hidden = true;
+        const action = btn.dataset.more;
+        if (action === "new") $("newChat").click();
+        else if (action === "copy") copyConversation();
+        else if (action === "rename") renameCurrent();
+        else if (action === "delete") deleteCurrent();
+      };
+    });
+    document.addEventListener("click", (e) => {
+      if (!moreMenu.hidden && !moreMenu.contains(e.target) && e.target !== moreMenuBtn) moreMenu.hidden = true;
+    });
+  }
+
+  const recentsToggle = $("recentsToggle");
+  const chatListEl = $("chatList");
+  if (recentsToggle && chatListEl) {
+    recentsToggle.onclick = () => {
+      const collapsed = chatListEl.classList.toggle("collapsed");
+      recentsToggle.classList.toggle("collapsed", collapsed);
+      recentsToggle.setAttribute("aria-expanded", String(!collapsed));
+    };
+  }
+
+  document.addEventListener("pb:auth", (e) => paintUser(e.detail && e.detail.user));
+  paintUser(window.AUTH && window.AUTH.user);
 
   /* ---------- boot ---------- */
   (async () => {

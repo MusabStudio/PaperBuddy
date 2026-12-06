@@ -131,6 +131,7 @@
       const { user } = await api("/me");
       window.AUTH.user = user || null;
       window.AUTH.checked = true;
+      document.dispatchEvent(new CustomEvent("pb:auth", { detail: { user: window.AUTH.user } }));
       if (user) {
         slot.innerHTML = "";
         const a = el("a", "auth-pill", `<span class="avatar">${user.name[0].toUpperCase()}</span><span>${user.name}</span>`);
@@ -140,6 +141,7 @@
         slot.innerHTML = `<a class="btn btn-small btn-gold" href="account.html">Sign in</a>`;
       }
     } catch {
+      document.dispatchEvent(new CustomEvent("pb:auth", { detail: { user: null } }));
       slot.innerHTML = `<a class="btn btn-small btn-gold" href="account.html">Sign in</a>`;
     }
   }
