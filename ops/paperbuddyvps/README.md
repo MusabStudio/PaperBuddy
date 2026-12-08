@@ -1,10 +1,21 @@
 # PaperBuddy VPS media bridge
 
-The public image path is always:
+The public media path is always:
 
 ```text
-https://paperbuddy.zylino.workers.dev/vps/media/<image-id>
+https://paperbuddy.zylino.workers.dev/vps/media/<file-id>
 ```
+
+New files are stored in separate folders:
+
+```text
+/srv/paperbuddy/images/   JPG, PNG, WebP
+/srv/paperbuddy/pdf/      PDF documents
+/srv/paperbuddy/docs/     DOCX documents
+```
+
+The service still reads older files from the root, so links created before
+the folder split keep working.
 
 This is stable even when the VPS Cloudflare quick tunnel restarts. The VPS
 registers its current tunnel URL into D1 (`app_settings.media_url`), and the

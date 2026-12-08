@@ -18,6 +18,45 @@
   let curriculum = "General";
   let imagesScope = "chat";
   let viewerMedia = "";
+  let chatCount = 0;
+
+  const GREETINGS = {
+    morning: [
+      "What's your plan for this morning, {name}?",
+      "What are you studying before class, {name}?",
+      "What are you revising in the morning, {name}?",
+      "What's first on your study list today, {name}?",
+      "What are you working through before lunch, {name}?",
+    ],
+    afternoon: [
+      "What's your plan for this afternoon, {name}?",
+      "What are you practising after school, {name}?",
+      "What are you working on during your break, {name}?",
+      "What are you revising after lunch, {name}?",
+      "What's next on your list this afternoon, {name}?",
+    ],
+    evening: [
+      "What's your plan for this evening, {name}?",
+      "What are you studying before dinner, {name}?",
+      "What are you revising after dinner, {name}?",
+      "What are you working on tonight, {name}?",
+      "What's your goal for this study session, {name}?",
+    ],
+    night: [
+      "What are you revising before bed, {name}?",
+      "What's your plan for the rest of the night, {name}?",
+      "What are you working through at this hour, {name}?",
+      "What are you preparing for tomorrow, {name}?",
+      "What's on your mind for tonight, {name}?",
+    ],
+  };
+
+  function greetingSentence() {
+    const name = (window.AUTH && window.AUTH.user && window.AUTH.user.name) || "there";
+    const hour = new Date().getHours();
+    const pool = hour < 12 ? GREETINGS.morning : hour < 17 ? GREETINGS.afternoon : hour < 21 ? GREETINGS.evening : GREETINGS.night;
+    return pool[Math.floor(Math.random() * pool.length)].replace("{name}", name);
+  }
 
   const titleEl = $("c2Title");
   const TITLE_STOP = new Set(["can","you","tell","me","what","is","the","a","an","of","to","in","on","for","and","or","if","how","why","please","explain","this","that","with","my","i","it","do","does","are","was","were","wht","cno","ellme","again"]);
@@ -122,23 +161,30 @@
     ta.remove();
   }
 
-  function emptyHTML() {
+  function emptyHTML(first) {
+    if (!first) {
+      return `<div class="c2-empty c2-empty-greeting" id="empty">
+      <div class="c2-mark">Z</div>
+      <h2>${escHTML(greetingSentence())}</h2>
+      <p class="section-sub">Ask anything - a question, a photo, or a page from your book.</p>
+    </div>`;
+    }
     return `<div class="c2-empty" id="empty">
       <div class="c2-mark">Z</div>
       <h2>How can I help today?</h2>
-      <p class="section-sub">Ask anything about your HSSC subjects — or start with a suggestion.</p>
+      <p class="section-sub">Ask anything about your HSSC subjects - or start with a suggestion.</p>
       <div class="c2-suggestions">
-        <button class="c2-suggestion" data-action="explain" type="button"><span>💡</span><div><strong>Explain a concept</strong><small>Break down a topic step by step</small></div></button>
-        <button class="c2-suggestion" data-action="steps" type="button"><span>∑</span><div><strong>Solve a problem</strong><small>Get the working, not just the answer</small></div></button>
-        <button class="c2-suggestion" data-action="exam" type="button"><span>📝</span><div><strong>Exam-style answer</strong><small>Write it the way the board wants</small></div></button>
-        <button class="c2-suggestion" data-action="practice" type="button"><span>🎯</span><div><strong>Practice questions</strong><small>Test yourself with five questions</small></div></button>
-        <button class="c2-suggestion" data-action="test" type="button"><span>🧠</span><div><strong>Test my understanding</strong><small>Let Studify quiz you</small></div></button>
+        <button class="c2-suggestion" data-action="explain" type="button"><span>&#128161;</span><div><strong>Explain a concept</strong><small>Break down a topic step by step</small></div></button>
+        <button class="c2-suggestion" data-action="steps" type="button"><span>&Sigma;</span><div><strong>Solve a problem</strong><small>Get the working, not just the answer</small></div></button>
+        <button class="c2-suggestion" data-action="exam" type="button"><span>&#128221;</span><div><strong>Exam-style answer</strong><small>Write it the way the board wants</small></div></button>
+        <button class="c2-suggestion" data-action="practice" type="button"><span>&#127919;</span><div><strong>Practice questions</strong><small>Test yourself with five questions</small></div></button>
+        <button class="c2-suggestion" data-action="test" type="button"><span>&#129504;</span><div><strong>Test my understanding</strong><small>Let Studify quiz you</small></div></button>
       </div>
     </div>`;
   }
 
   function showEmpty() {
-    msgs.innerHTML = emptyHTML();
+    msgs.innerHTML = emptyHTML(chatCount === 0);
     setTitle("New chat");
   }
 
@@ -310,12 +356,12 @@
       tabAll.setAttribute("aria-selected", String(imagesScope === "all"));
     }
     if ($("imagesTitle")) {
-      $("imagesTitle").textContent = imagesScope === "all" ? "Image library" : "Images in this chat";
+      $("imagesTitle").textContent = imagesScope === "all" ? "Media library" : "Media in this chat";
     }
     if ($("imagesSub")) {
       $("imagesSub").textContent = imagesScope === "all"
-        ? "Every image you have used across your chats."
-        : "Saved to your PaperBuddy VPS image library.";
+        ? "Every image and document you have used across your chats."
+        : "Images and documents saved to this chat.";
     }
     const grid = $("imagesGrid");
     const empty = $("imagesEmpty");
@@ -325,17 +371,37 @@
       if (empty) {
         empty.hidden = false;
         empty.textContent = imagesScope === "all"
-          ? "No images yet. Send one in any chat and it will appear here."
-          : "Send an image in this chat and it will appear here.";
+          ? "No media yet. Send an image or document in any chat and it will appear here."
+          : "Send an image or document in this chat and it will appear here.";
       }
       return;
     }
     if (empty) empty.hidden = true;
     grid.innerHTML = currentImages.map((img) => {
+      const kind = String(img.kind || "image").toLowerCase();
+      const isDoc = kind === "pdf" || kind === "docx" || kind === "document";
       const media = escHTML(img.media_id || "");
+      const fileUrl = escHTML(img.url || ("/vps/media/" + (img.file_id || img.media_id || "")));
       const when = img.created_at ? new Date(img.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
       const prompt = img.prompt ? `<p>${escHTML(img.prompt)}</p>` : "";
       const chat = imagesScope === "all" && img.chat_title ? `<small class="c2-image-chat">${escHTML(img.chat_title)}</small>` : "";
+      if (isDoc) {
+        const label = kind === "pdf" ? "PDF" : kind === "docx" ? "DOCX" : "DOC";
+        return `<article class="c2-image-card c2-media-doc">
+          <div class="c2-media-icon">${label}</div>
+          <div class="c2-image-meta">
+            <strong class="c2-media-name">${escHTML(img.name || "Document")}</strong>
+            <time>${escHTML(when)}</time>
+            ${img.pages ? `<small class="c2-media-pages">${img.pages} ${img.pages === 1 ? "page" : "pages"}</small>` : ""}
+            ${chat}
+            ${prompt}
+            <div class="c2-image-actions">
+              <button type="button" data-copy-media="${fileUrl}">Copy link</button>
+              <a class="c2-media-open" href="${fileUrl}" target="_blank" rel="noopener">Open</a>
+            </div>
+          </div>
+        </article>`;
+      }
       return `<article class="c2-image-card">
         <button class="c2-image-thumb" type="button" data-view="${media}" title="Open image">
           <img src="/api/media/${media}" alt="" loading="lazy">
@@ -363,8 +429,8 @@
         return;
       }
       try {
-        const data = await UI.api("/chat2/" + chatId + "/images");
-        currentImages = data.images || [];
+        const data = await UI.api("/chat2/" + chatId + "/media");
+        currentImages = data.media || data.images || [];
         chatImageCount = currentImages.length;
       } catch {
         currentImages = [];
@@ -372,8 +438,8 @@
       }
     } else {
       try {
-        const data = await UI.api("/images");
-        currentImages = data.images || [];
+        const data = await UI.api("/media");
+        currentImages = data.media || data.images || [];
       } catch {
         currentImages = [];
       }
@@ -443,6 +509,11 @@
   const imagesGridEl = $("imagesGrid");
   if (imagesGridEl) {
     imagesGridEl.addEventListener("click", (e) => {
+      const copyMedia = e.target.closest("[data-copy-media]");
+      if (copyMedia) {
+        copyText(location.origin + copyMedia.dataset.copyMedia);
+        return;
+      }
       const btn = e.target.closest("[data-view], [data-copy]");
       if (!btn) return;
       if (btn.dataset.copy) copyImageLink(btn.dataset.copy);
@@ -713,10 +784,11 @@
     return { row, bubble };
   }
 
-  function typingBubble() {
+  function typingBubble(label) {
     const row = document.createElement("div");
     row.className = "msg-row bot";
-    row.innerHTML = '<div class="bubble bot"><span class="typing"><i></i><i></i><i></i></span></div>';
+    const text = label ? `<span class="typing-label">${escHTML(label)}</span>` : "";
+    row.innerHTML = `<div class="bubble bot"><span class="typing-wrap">${text}<span class="typing"><i></i><i></i><i></i></span></span></div>`;
     msgs.appendChild(row);
     scroll(true);
     return row;
@@ -735,6 +807,8 @@
       const data = filter
         ? await UI.api("/search?q=" + encodeURIComponent(filter))
         : await UI.api("/chat2/list");
+      const previousCount = chatCount;
+      chatCount = (data.chats || []).length;
       const host = $("chatList");
       host.innerHTML = "";
       (data.chats || []).forEach((c) => {
@@ -816,6 +890,7 @@
         host.appendChild(row);
       });
       if (!(data.chats || []).length) host.innerHTML = '<div class="section-sub" style="font-size:12px;padding:6px">No chats yet.</div>';
+      if (!chatId && previousCount !== chatCount) showEmpty();
     } catch {}
   }
 
@@ -896,8 +971,8 @@
       if (a.kind === "docx") return "DOCX" + (size ? " · " + size : "");
       return "Image" + (size ? " · " + size : "");
     }
-    if (a.status === "reading") return a.kind === "pdf" ? "Reading PDF..." : a.kind === "docx" ? "Reading DOCX..." : "Preparing...";
-    if (a.status === "uploading") return (a.progress || 0) + "% uploaded";
+    if (a.status === "reading") return a.kind === "pdf" ? "Extracting text from PDF..." : a.kind === "docx" ? "Reading DOCX..." : "Preparing image...";
+    if (a.status === "uploading") return (a.uploadLabel || "Uploading...") + " " + (a.progress || 0) + "%";
     return "Preparing...";
   }
 
@@ -920,7 +995,7 @@
         thumb.appendChild(img);
       } else {
         thumb.classList.add("doc-text");
-        thumb.textContent = a.kind === "docx" ? "DOCX" : "FILE";
+        thumb.textContent = a.kind === "pdf" ? "PDF" : a.kind === "docx" ? "DOCX" : "FILE";
       }
 
       const info = document.createElement("div");
@@ -1014,54 +1089,35 @@
     window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
     const buf = await file.arrayBuffer();
     const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
-    const imagePages = Math.min(pdf.numPages, 3);
-    const textPages = Math.min(pdf.numPages, 40);
-    const imgs = [];
-    let maxW = 0, totalH = 0;
+    const maxPages = Math.min(pdf.numPages, 200);
     const textParts = [];
+    let total = 0;
 
-    for (let n = 1; n <= textPages; n++) {
+    for (let n = 1; n <= maxPages; n++) {
       const page = await pdf.getPage(n);
-      if (n <= imagePages) {
-        const viewport = page.getViewport({ scale: 1.6 });
-        const canvas = document.createElement("canvas");
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-        imgs.push(canvas);
-        maxW = Math.max(maxW, canvas.width);
-        totalH += canvas.height;
+      const content = await page.getTextContent();
+      const pageText = content.items.map((it) => it.str).join(" ").replace(/\s+/g, " ").trim();
+      if (pageText) {
+        const part = "Page " + n + ": " + pageText;
+        textParts.push(part);
+        total += part.length;
       }
-      if (textParts.join(" ").length < 20000) {
-        const content = await page.getTextContent();
-        const pageText = content.items.map((it) => it.str).join(" ").replace(/\s+/g, " ").trim();
-        if (pageText) textParts.push("Page " + n + ": " + pageText);
-      }
-      if (n >= imagePages && textParts.join(" ").length >= 20000) break;
+      if (total >= 120000) break;
     }
 
-    const scaleDown = Math.min(1, 3800 / Math.max(1, totalH));
-    const out = document.createElement("canvas");
-    out.width = Math.max(1, Math.round(maxW * scaleDown));
-    out.height = Math.max(1, Math.round(totalH * scaleDown));
-    const ctx = out.getContext("2d");
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, out.width, out.height);
-    let y = 0;
-    imgs.forEach((c) => {
-      const h = c.height * scaleDown;
-      ctx.drawImage(c, 0, y, c.width * scaleDown, h);
-      y += h;
-    });
-    const blob = await new Promise((res) => out.toBlob(res, "image/jpeg", 0.85));
-    return { blob, pages: pdf.numPages, used: imagePages, text: textParts.join("\n\n").slice(0, 20000) };
+    const text = textParts.join("\n\n").slice(0, 120000);
+    const readable = text.replace(/Page \d+:/g, "").replace(/\s+/g, " ").trim();
+    if (readable.length < 40) {
+      throw new Error("This PDF has no selectable text. Upload photos of the pages instead.");
+    }
+    return { pages: pdf.numPages, text };
   }
 
   async function docxToText(file) {
     if (!window.mammoth) throw new Error("DOCX reader not loaded");
     const arrayBuffer = await file.arrayBuffer();
     const result = await window.mammoth.extractRawText({ arrayBuffer });
-    return String(result.value || "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 20000);
+    return String(result.value || "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 120000);
   }
 
   function uploadBlob(blob, ext, name, onProgress) {
@@ -1136,6 +1192,7 @@
         if (blob.size > 5 * 1024 * 1024) throw new Error("Image must be under 5 MB");
         a.previewUrl = URL.createObjectURL(blob);
         a.size = blob.size;
+        a.uploadLabel = "Uploading image...";
         a.status = "uploading";
         renderAttachments();
         const data = await uploadBlob(blob, ext, a.name, (pct) => updateAttachmentProgress(a, pct));
@@ -1144,18 +1201,19 @@
         const r = await readPdf(file);
         a.pages = r.pages;
         a.text = r.text;
-        a.previewUrl = URL.createObjectURL(r.blob);
+        a.previewUrl = "";
         a.size = file.size;
+        a.uploadLabel = "Uploading PDF...";
         a.status = "uploading";
         renderAttachments();
-        const fileData = await uploadBlob(file, "pdf", a.name, (pct) => updateAttachmentProgress(a, Math.min(50, Math.round(pct / 2))));
+        const fileData = await uploadBlob(file, "pdf", a.name, (pct) => updateAttachmentProgress(a, pct));
         a.fileId = fileData.id;
-        const imgData = await uploadBlob(r.blob, "jpg", a.name.replace(/\.[^.]+$/, "") + "-pages.jpg", (pct) => updateAttachmentProgress(a, 50 + Math.round(pct / 2)));
-        a.mediaId = imgData.id;
+        a.mediaId = "";
       } else {
         const text = await docxToText(file);
         a.text = text;
         a.size = file.size;
+        a.uploadLabel = "Uploading DOCX...";
         a.status = "uploading";
         renderAttachments();
         const data = await uploadBlob(file, "docx", a.name, (pct) => updateAttachmentProgress(a, pct));
@@ -1282,7 +1340,11 @@
       clearAttachments();
     }
 
-    const t = typingBubble();
+    const t = typingBubble(
+      documents.some((d) => d.kind === "pdf") ? "Reading your PDF" :
+      documents.some((d) => d.kind === "docx") ? "Reading your document" :
+      images.length ? "Looking at your image" : "Thinking"
+    );
     const sendBtn = $("send");
     const ac = new AbortController();
     controller = ac;

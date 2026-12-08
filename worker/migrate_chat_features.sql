@@ -6,7 +6,11 @@ CREATE TABLE IF NOT EXISTS chat_images (
   media_id TEXT NOT NULL,
   prompt TEXT,
   message_id TEXT,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'image',
+  file_id TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT '',
+  pages INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_images_unique ON chat_images(chat_id, media_id);
 CREATE INDEX IF NOT EXISTS idx_chat_images_chat ON chat_images(chat_id, created_at);

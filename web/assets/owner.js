@@ -36,7 +36,7 @@
     const cards = [
       ["Users", s.users], ["Joined today", s.newToday], ["Active 7d", s.active7d],
       ["Chats", s.chats], ["Messages", s.messages], ["Attempts", s.attempts],
-      ["Images", s.images], ["Shares", s.shares], ["Featured", s.featured]
+      ["Media", s.images], ["Shares", s.shares], ["Featured", s.featured]
     ];
     $("ownerStats").innerHTML = cards.map(([k, v]) =>
       `<div class="owner-stat"><span>${k}</span><strong>${v == null ? 0 : v}</strong></div>`).join("");

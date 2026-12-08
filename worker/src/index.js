@@ -583,6 +583,94 @@ async function gradePhoto(env, { paperId, section, index, image }) {
   }
 }
 
+
+function splitDocumentChunks(text, size = 7000) {
+  const pages = String(text || "").split(/(?=Page \d+:)/).filter(Boolean);
+  const chunks = [];
+  let current = "";
+  for (const page of pages) {
+    if (current && current.length + page.length + 2 > size) {
+      chunks.push(current.trim());
+      current = "";
+    }
+    if (page.length > size) {
+      let part = "";
+      for (const word of page.split(/\s+/)) {
+        if (part && part.length + word.length + 1 > size) {
+          chunks.push(part.trim());
+          part = "";
+        }
+        part += (part ? " " : "") + word;
+      }
+      if (part) chunks.push(part.trim());
+    } else {
+      current += (current ? "\n\n" : "") + page;
+    }
+  }
+  if (current) chunks.push(current.trim());
+  return chunks.filter(Boolean);
+}
+
+function buildDocumentContext(documents, question) {
+  if (!documents || !documents.length) return "";
+  const q = String(question || "").toLowerCase();
+  const wantsAll = /summar|whole|entire|all of|full (document|pdf)|read the (whole|entire|full)|what is this (document|pdf) about/i.test(q);
+  const stop = new Set(["the", "and", "for", "with", "that", "this", "from", "what", "when", "where", "which", "how", "why", "can", "you", "please", "explain", "solve", "question", "page", "pdf", "document", "attached", "about", "give", "tell", "find", "show", "does", "did", "are", "was", "were", "have", "has"]);
+  const terms = [...new Set(q.replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 3 && !stop.has(w)))].slice(0, 24);
+  const budget = 24000;
+  let out = "";
+
+  for (const doc of documents) {
+    if (!doc.text) continue;
+    const chunks = splitDocumentChunks(doc.text);
+    const allText = chunks.join("\n\n");
+    const long = allText.length > budget || doc.pages > 12;
+    out += `\n\n[Attached ${String(doc.kind || "document").toUpperCase()}: ${doc.name}${doc.pages ? " (" + doc.pages + " pages)" : ""}]`;
+    if (long) {
+      out += "\n[This is extracted text, not an image. The document is long, so the most relevant sections are included. If the student asks about a page that is not shown, ask them to name the page or section.]\n";
+    } else {
+      out += "\n";
+    }
+
+    let chosen;
+    if (allText.length <= budget) {
+      chosen = chunks;
+    } else if (wantsAll) {
+      const step = Math.max(1, Math.floor(chunks.length / 8));
+      chosen = [];
+      for (let i = 0; i < chunks.length; i += step) chosen.push(chunks[i]);
+    } else {
+      const scored = chunks.map((chunk, i) => {
+        const low = chunk.toLowerCase();
+        let score = i === 0 ? 2 : 0;
+        for (const term of terms) {
+          const matches = low.split(term).length - 1;
+          score += Math.min(4, matches);
+        }
+        return { chunk, i, score };
+      }).sort((a, b) => b.score - a.score || a.i - b.i);
+      chosen = [];
+      let used = 0;
+      for (const item of scored) {
+        if (used + item.chunk.length > budget && chosen.length) break;
+        chosen.push(item.chunk);
+        used += item.chunk.length;
+      }
+      chosen.sort((a, b) => chunks.indexOf(a) - chunks.indexOf(b));
+    }
+
+    let used = 0;
+    chosen = chosen.filter((chunk) => {
+      if (used + chunk.length > budget && used) return false;
+      used += chunk.length;
+      return true;
+    });
+    out += chosen.join("\n\n");
+    if (out.length > budget * 1.25) break;
+  }
+  return out.slice(0, 30000);
+}
+
 async function handleApi(req, env, url) {
   const path = url.pathname.replace(/^\/api/, "");
   const method = req.method;
@@ -765,55 +853,77 @@ async function handleApi(req, env, url) {
     return json({ chats: rows.results || [] });
   }
 
-  if (path === "/images" && method === "GET") {
+  if ((path === "/images" || path === "/media") && method === "GET") {
     const user = await currentUser(req, env);
-    if (!user) return bad("Sign in to view images.", 401);
+    if (!user) return bad("Sign in to view media.", 401);
 
-    // Backfill every image message from older chats, not just the open one.
-    const withImages = await env.DB.prepare(
-      "SELECT m.id, m.chat_id, m.content, m.meta, m.created_at FROM chat_messages m JOIN chats c ON c.id = m.chat_id WHERE c.user_id = ? AND m.meta LIKE ? ORDER BY m.created_at ASC"
-    ).bind(user.id, '%"image"%').all();
-    for (const m of withImages.results || []) {
-      let meta = null;
-      try { meta = JSON.parse(m.meta || "null"); } catch {}
-      if (!meta || !meta.image) continue;
-      await env.DB.prepare(
-        "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at) VALUES (?,?,?,?,?,?,?)"
-      ).bind(crypto.randomUUID(), m.chat_id, user.id, meta.image, String(m.content || "").slice(0, 500), m.id, m.created_at).run().catch(() => {});
+    // Backfill images and documents from older chats.
+    const withMedia = await env.DB.prepare(
+      "SELECT m.id, m.chat_id, m.content, m.meta, m.created_at FROM chat_messages m JOIN chats c ON c.id = m.chat_id WHERE c.user_id = ? AND (m.meta LIKE ? OR m.meta LIKE ?) ORDER BY m.created_at ASC"
+    ).bind(user.id, '%"image"%', '%"documents"%').all();
+    for (const m of withMedia.results || []) {
+      for (const image of metaImages(m.meta)) {
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at,kind,file_id,name,pages) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+        ).bind(crypto.randomUUID(), m.chat_id, user.id, image, String(m.content || "").slice(0, 500), m.id, m.created_at, "image", "", "", 0).run().catch(() => {});
+      }
+      for (const d of metaDocuments(m.meta)) {
+        const key = d.id || d.mediaId;
+        if (!key) continue;
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at,kind,file_id,name,pages) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+        ).bind(crypto.randomUUID(), m.chat_id, user.id, key, String(m.content || "").slice(0, 500), m.id, m.created_at, d.kind || "document", d.id || "", d.name || "Document", d.pages || 0).run().catch(() => {});
+      }
     }
 
     const rows = await env.DB.prepare(
-      "SELECT i.id, i.chat_id, i.media_id, i.prompt, i.created_at, c.title AS chat_title FROM chat_images i JOIN chats c ON c.id = i.chat_id WHERE i.user_id = ? ORDER BY i.created_at DESC LIMIT 200"
+      "SELECT i.id, i.chat_id, i.media_id, i.file_id, i.kind, i.name, i.pages, i.prompt, i.created_at, c.title AS chat_title FROM chat_images i JOIN chats c ON c.id = i.chat_id WHERE i.user_id = ? ORDER BY i.created_at DESC LIMIT 200"
     ).bind(user.id).all();
-    return json({ images: (rows.results || []).map((r) => ({ ...r, url: "/vps/media/" + r.media_id })) });
+    const media = (rows.results || []).map((r) => ({
+      ...r,
+      url: "/vps/media/" + (r.file_id || r.media_id),
+      thumb: r.kind === "image" ? "/vps/media/" + r.media_id : "",
+    }));
+    return json({ media, images: media });
   }
 
-  const c2i = path.match(/^\/chat2\/([\w-]+)\/images$/);
+  const c2i = path.match(/^\/chat2\/([\w-]+)\/(images|media)$/);
   if (c2i && method === "GET") {
     const user = await currentUser(req, env);
-    if (!user) return bad("Sign in to view images.", 401);
+    if (!user) return bad("Sign in to view media.", 401);
     const chatId = c2i[1];
     const chat = await env.DB.prepare("SELECT id FROM chats WHERE id = ? AND user_id = ?")
       .bind(chatId, user.id).first();
     if (!chat) return bad("Chat not found", 404);
 
-    // Backfill images from older chats created before the library existed.
-    const withImages = await env.DB.prepare(
-      "SELECT id, content, meta, created_at FROM chat_messages WHERE chat_id = ? AND meta LIKE ? ORDER BY created_at ASC"
-    ).bind(chatId, '%"image"%').all();
-    for (const m of withImages.results || []) {
-      let meta = null;
-      try { meta = JSON.parse(m.meta || "null"); } catch {}
-      if (!meta || !meta.image) continue;
-      await env.DB.prepare(
-        "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at) VALUES (?,?,?,?,?,?,?)"
-      ).bind(crypto.randomUUID(), chatId, user.id, meta.image, String(m.content || "").slice(0, 500), m.id, m.created_at).run().catch(() => {});
+    // Backfill images and documents from older messages in this chat.
+    const withMedia = await env.DB.prepare(
+      "SELECT id, content, meta, created_at FROM chat_messages WHERE chat_id = ? AND (meta LIKE ? OR meta LIKE ?) ORDER BY created_at ASC"
+    ).bind(chatId, '%"image"%', '%"documents"%').all();
+    for (const m of withMedia.results || []) {
+      for (const image of metaImages(m.meta)) {
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at,kind,file_id,name,pages) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+        ).bind(crypto.randomUUID(), chatId, user.id, image, String(m.content || "").slice(0, 500), m.id, m.created_at, "image", "", "", 0).run().catch(() => {});
+      }
+      for (const d of metaDocuments(m.meta)) {
+        const key = d.id || d.mediaId;
+        if (!key) continue;
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at,kind,file_id,name,pages) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+        ).bind(crypto.randomUUID(), chatId, user.id, key, String(m.content || "").slice(0, 500), m.id, m.created_at, d.kind || "document", d.id || "", d.name || "Document", d.pages || 0).run().catch(() => {});
+      }
     }
 
     const rows = await env.DB.prepare(
-      "SELECT id, media_id, prompt, message_id, created_at FROM chat_images WHERE chat_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 100"
+      "SELECT id, media_id, file_id, kind, name, pages, prompt, message_id, created_at FROM chat_images WHERE chat_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 100"
     ).bind(chatId, user.id).all();
-    return json({ images: (rows.results || []).map((r) => ({ ...r, url: "/vps/media/" + r.media_id })) });
+    const media = (rows.results || []).map((r) => ({
+      ...r,
+      url: "/vps/media/" + (r.file_id || r.media_id),
+      thumb: r.kind === "image" ? "/vps/media/" + r.media_id : "",
+    }));
+    return json({ media, images: media });
   }
 
   const c2share = path.match(/^\/chat2\/([\w-]+)\/share$/);
@@ -907,7 +1017,7 @@ async function handleApi(req, env, url) {
       name: String(d && d.name || "Document").slice(0, 120),
       kind: /^(pdf|docx)$/i.test(String(d && d.kind || "")) ? String(d.kind).toLowerCase() : "document",
       pages: Math.max(0, Math.min(999, Number(d && d.pages) || 0)),
-      text: String(d && d.text || "").slice(0, 20000),
+      text: String(d && d.text || "").slice(0, 120000),
     })).filter((d) => d.id || d.mediaId || d.text);
     const currentVisionIds = [...new Set([...imageIds, ...documents.map((d) => d.mediaId).filter(Boolean)])].slice(0, 4);
     let visionIds = currentVisionIds.slice();
@@ -917,13 +1027,13 @@ async function handleApi(req, env, url) {
     }
 
     let userText = String(body.content || "").slice(0, 4000);
-    const docContext = documents.map((d) => {
-      const label = `[Attached ${d.kind.toUpperCase()}: ${d.name}${d.pages ? " (" + d.pages + " pages)" : ""}]`;
-      return label + (d.text ? "\n" + d.text : "");
-    }).join("\n\n").slice(0, 30000);
+    const docContext = buildDocumentContext(documents, userText);
     const userMeta = {};
     if (imageIds.length) { userMeta.image = imageIds[0]; userMeta.images = imageIds; }
-    if (documents.length) userMeta.documents = documents;
+    if (documents.length) userMeta.documents = documents.map((d) => ({
+      ...d,
+      text: String(d.text || "").slice(0, 12000),
+    }));
     const userMetaJson = Object.keys(userMeta).length ? JSON.stringify(userMeta) : null;
 
     let userMsgId = null;
@@ -945,8 +1055,15 @@ async function handleApi(req, env, url) {
       ).bind(userMsgId, chatId, "user", userText, userMetaJson, userMsgAt).run();
       for (const image of currentVisionIds) {
         await env.DB.prepare(
-          "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at) VALUES (?,?,?,?,?,?,?)"
-        ).bind(crypto.randomUUID(), chatId, user.id, image, userText.slice(0, 500), userMsgId, userMsgAt).run().catch(() => {});
+          "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at,kind,file_id,name,pages) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+        ).bind(crypto.randomUUID(), chatId, user.id, image, userText.slice(0, 500), userMsgId, userMsgAt, "image", "", "", 0).run().catch(() => {});
+      }
+      for (const d of documents) {
+        const key = d.id || d.mediaId;
+        if (!key) continue;
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at,kind,file_id,name,pages) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+        ).bind(crypto.randomUUID(), chatId, user.id, key, userText.slice(0, 500), userMsgId, userMsgAt, d.kind || "document", d.id || "", d.name || "Document", d.pages || 0).run().catch(() => {});
       }
     }
 
@@ -988,7 +1105,7 @@ async function handleApi(req, env, url) {
 
     if (!visionIds.length && looksLikeVisualFollowUp(userText)) {
       const recent = await env.DB.prepare(
-        "SELECT media_id FROM chat_images WHERE chat_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 3"
+        "SELECT media_id FROM chat_images WHERE chat_id = ? AND user_id = ? AND kind = 'image' ORDER BY created_at DESC LIMIT 3"
       ).bind(chatId, user.id).all();
       const recentIds = (recent.results || []).map((r) => r.media_id).filter(Boolean);
       if (recentIds.length) {
@@ -1009,7 +1126,7 @@ async function handleApi(req, env, url) {
       // Same memory as the text model. Keep visual memory to at most four
       // images total: previous images first, then the current attachments.
       const priorRows = await env.DB.prepare(
-        "SELECT media_id FROM chat_images WHERE chat_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 8"
+        "SELECT media_id FROM chat_images WHERE chat_id = ? AND user_id = ? AND kind = 'image' ORDER BY created_at DESC LIMIT 8"
       ).bind(chatId, user.id).all();
       const priorIds = [];
       for (const row of priorRows.results || []) {
@@ -1039,8 +1156,11 @@ async function handleApi(req, env, url) {
       const imageInstruction = "The student attached one or more images or PDF pages. Follow all system rules exactly. Read them carefully, help the student understand the method, work through the problem one step at a time, and do not just give the final answer. Use LaTeX for all mathematics. If the image or document contains several numbered questions, do not solve them all: if the student named a question, solve that one; otherwise briefly list the visible question numbers or topics and ask which one to start with. Never invent question numbers, formulas or content. Copy formulas exactly as visible; if a square root, sign, power or symbol is unclear, say so instead of guessing. If the image is unclear, say exactly what you cannot read and ask for a clearer crop." + followUpNote;
       const requestText = docContext ? ask + "\n\n" + docContext : ask;
 
-      const title = chat.title === "New chat" ? shortChatTitle(userText || (documents.length ? "Document question" : "Image question")) : chat.title;
+      let title = chat.title === "New chat" ? shortChatTitle(userText || (documents.length ? "Document question" : "Image question")) : chat.title;
       const saveReply = async (reply) => {
+        if (chat.title === "New chat") {
+          title = await generateChatTitle(env, userText || ask, reply);
+        }
         const mid = crypto.randomUUID();
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
           .bind(mid, chatId, "assistant", reply, JSON.stringify({ vision: true }), Date.now()).run();
@@ -1154,6 +1274,9 @@ async function handleApi(req, env, url) {
     const prior = await chatHistory(env, chatId, { limit: 12 });
 
     const system = chat2System(systemCtx);
+    const systemForText = docContext
+      ? `${system}\n\nDocument context for the current message (extracted text, not an image):\n${docContext}`
+      : system;
 
     const apiKey = env.AI_KEY || env.REFLECTION_API_KEY;
     if (!apiKey) return bad("AI key missing.", 503);
@@ -1169,7 +1292,7 @@ async function handleApi(req, env, url) {
       },
       body: JSON.stringify({
         model,
-        messages: [{ role: "system", content: system }, ...prior],
+        messages: [{ role: "system", content: systemForText }, ...prior],
         temperature: chat.mode === "general" ? 0.6 : 0.4,
         max_tokens: maxOut,
         stream: true,
@@ -1179,9 +1302,9 @@ async function handleApi(req, env, url) {
     // fallback: no streaming
     if (!upstream || !upstream.ok || !upstream.body) {
       try {
-        const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: maxOut, temperature: 0.4 });
+        const out = await callAI(env, [{ role: "system", content: systemForText }, ...prior], { maxTokens: maxOut, temperature: 0.4 });
         const id = crypto.randomUUID();
-        const title = chat.title === "New chat" ? shortChatTitle(userText) : chat.title;
+        const title = chat.title === "New chat" ? await generateChatTitle(env, userText, out) : chat.title;
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
           .bind(id, chatId, "assistant", out, null, Date.now()).run();
         await env.DB.prepare("UPDATE chats SET updated_at = ?, title = ? WHERE id = ?")
@@ -1196,7 +1319,7 @@ async function handleApi(req, env, url) {
     const stream = new ReadableStream({
       async start(controller) {
         const send = (obj) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
-        const chatMessages = [{ role: "system", content: system }, ...prior];
+        const chatMessages = [{ role: "system", content: systemForText }, ...prior];
         let full = "";
         let finish = "";
         let current = upstream;
@@ -1231,7 +1354,7 @@ async function handleApi(req, env, url) {
 
         if (!full) {
           try {
-            const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: maxOut, temperature: 0.4 });
+            const out = await callAI(env, [{ role: "system", content: systemForText }, ...prior], { maxTokens: maxOut, temperature: 0.4 });
             if (out && out.trim()) {
               full = out.trim();
               send({ t: full });
@@ -1248,7 +1371,7 @@ async function handleApi(req, env, url) {
           send({ t: notice });
         }
 
-        const title = chat.title === "New chat" ? shortChatTitle(userText) : chat.title;
+        const title = chat.title === "New chat" ? await generateChatTitle(env, userText, full) : chat.title;
         const mid = crypto.randomUUID();
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
           .bind(mid, chatId, "assistant", full, null, Date.now()).run();
@@ -1320,7 +1443,7 @@ async function handleApi(req, env, url) {
       .bind(id, safeChatId, "assistant", text, JSON.stringify({ partial: true }), Date.now()).run();
     await env.DB.prepare(
       "UPDATE chats SET updated_at = ?, title = CASE WHEN title = 'New chat' THEN ? ELSE title END WHERE id = ?"
-    ).bind(Date.now(), shortChatTitle(text), c2s[1]).run();
+    ).bind(Date.now(), String(text).replace(/\s+/g, " ").trim().slice(0, 60) || "New chat", c2s[1]).run();
     return json({ ok: true, id });
   }
 
@@ -1906,8 +2029,37 @@ function shortChatTitle(text) {
   const stop = new Set(["can", "you", "tell", "me", "what", "is", "the", "a", "an", "of", "to", "in", "on", "for", "and", "or", "if", "how", "why", "please", "explain", "this", "that", "with", "my", "i", "it", "do", "does", "are", "was", "were", "wht", "cno", "ellme", "again"]);
   const words = clean.split(" ");
   const picked = words.filter((w) => !stop.has(w.toLowerCase()));
-  const out = (picked.length ? picked : words).slice(0, 3).join(" ");
-  return out.slice(0, 32) || "New chat";
+  const out = (picked.length ? picked : words).slice(0, 4).join(" ");
+  return out.slice(0, 40) || "New chat";
+}
+
+async function generateChatTitle(env, text, reply) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim().slice(0, 700);
+  if (!clean) return "New chat";
+  try {
+    const out = await callAI(env, [
+      {
+        role: "system",
+        content: "You write very short chat titles. Reply with only the title. Use 3 to 6 words, title case, no quotes, no full stop, no emoji.",
+      },
+      {
+        role: "user",
+        content: `Student question: ${clean}\n\n${reply ? "Tutor answer excerpt: " + String(reply).replace(/\s+/g, " ").slice(0, 700) + "\n\n" : ""}Write the chat title now.`,
+      },
+    ], { maxTokens: 40, temperature: 0.3 });
+    let title = String(out || "")
+      .replace(/^title\s*:\s*/i, "")
+      .replace(/^["'`\s]+|["'`\s]+$/g, "")
+      .replace(/[*#_`~]+/g, "")
+      .replace(/\s+/g, " ")
+      .replace(/[.!?:;]+$/g, "")
+      .trim();
+    if (!title) return shortChatTitle(clean);
+    title = title.split(" ").slice(0, 7).join(" ").slice(0, 60).trim();
+    return title || shortChatTitle(clean);
+  } catch {
+    return shortChatTitle(clean);
+  }
 }
 
 async function recordWeak(env, userId, topic) {

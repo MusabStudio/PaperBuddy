@@ -10,8 +10,12 @@ MAX = 12 * 1024 * 1024
 ALLOWED = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
            "webp": "image/webp", "pdf": "application/pdf",
            "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+DIRS = {"jpg": "images", "jpeg": "images", "png": "images", "webp": "images",
+        "pdf": "pdf", "docx": "docs"}
 
 ROOT.mkdir(parents=True, exist_ok=True)
+for sub in set(DIRS.values()):
+    (ROOT / sub).mkdir(parents=True, exist_ok=True)
 
 
 class H(BaseHTTPRequestHandler):
@@ -35,10 +39,15 @@ class H(BaseHTTPRequestHandler):
             name = self.path[3:].split("?")[0]
             if not name or "/" in name or ".." in name:
                 return self._json(400, {"error": "bad id"})
-            f = ROOT / name
-            if not f.exists():
-                return self._json(404, {"error": "not found"})
             ext = name.rsplit(".", 1)[-1].lower()
+            sub = DIRS.get(ext)
+            candidates = []
+            if sub:
+                candidates.append(ROOT / sub / name)
+            candidates.append(ROOT / name)
+            f = next((p for p in candidates if p.exists()), None)
+            if not f:
+                return self._json(404, {"error": "not found"})
             ctype = ALLOWED.get(ext, "application/octet-stream")
             data = f.read_bytes()
             self.send_response(200)
@@ -68,7 +77,9 @@ class H(BaseHTTPRequestHandler):
         if len(raw) != n:
             return self._json(400, {"error": "incomplete"})
         name = f"{uuid.uuid4().hex}.{ext}"
-        (ROOT / name).write_bytes(raw)
+        target = ROOT / DIRS[ext]
+        target.mkdir(parents=True, exist_ok=True)
+        (target / name).write_bytes(raw)
         return self._json(200, {"id": name, "url": "/i/" + name, "bytes": n,
                                 "type": ALLOWED[ext]})
 
