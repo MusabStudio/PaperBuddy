@@ -248,6 +248,8 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Practice** | Section A MCQs plus Section B/C written questions, checked one by one |
 | **AI practice** | Fresh 10 MCQ + 4 written sets for any group, written on demand |
 | **Studify chat** | Streaming text + vision tutoring, step-by-step method, LaTeX |
+| **Think mode** | One-tap deeper answer: every symbol defined, every step explained, then checked |
+| **Focus mode** | Hides the site header and expands chat to the full viewport; Esc exits |
 | **Long answers** | Automatic continuation when a response reaches the completion limit |
 | **Long-term memory** | Remembers recent questions from your previous chats, scoped to your account |
 | **Multi-question pages** | Lists visible question numbers and asks which one to start with; follow-ups keep the image |
@@ -304,6 +306,24 @@ sequenceDiagram
     W-->>U: SSE stream (text, maths, steps)
     W->>DB: save assistant reply and title
 ```
+
+### Answer modes
+
+Studify has two answer budgets, chosen by the **Think** button beside the composer:
+
+| Mode | Button | Output budget | Continuation | Style |
+|---|---|---|---|---|
+| **Normal** | off (default) | 1,800 tokens | none | Fast, medium length: short explanation, key steps, final answer, quick check |
+| **Think** | on | 4,096 tokens | up to 2 extra rounds | Detailed classroom explanation: every symbol defined, every step justified, examples and traps |
+
+- Normal mode targets roughly 150–350 words and is built to answer quickly.
+- Think mode is for learning a topic properly and may run to several screens.
+- The choice is remembered in `localStorage` (`pb_think_mode`) and sent as `think` with each message, so the Worker and the prompt agree.
+- If a normal answer reaches its budget, the reply ends with a prompt to turn on Think instead of stopping mid-sentence.
+
+**Focus mode** (the button next to the 3-dots menu) hides only the global top bar and stretches the chat to `100dvh`, leaving the chat bar and the Focus button visible so it can be switched off. It is remembered in `pb_focus_mode`, and `Esc` exits.
+
+The sidebar chat list scrolls independently: rows keep their full height, the list uses `grid-auto-rows: max-content`, and the sidebar itself does not grow with the number of chats.
 
 ### Stable media bridge
 
@@ -542,6 +562,9 @@ docs/                       research, prompts and README assets
 - [x] Smoother streaming (cached KaTeX + batched paints)
 - [x] Smart auto-scroll that respects user scrolling
 - [x] Automatic continuation for long answers
+- [x] Fast normal answers and one-tap Think mode
+- [x] Focus mode that hides the header and expands chat
+- [x] Scrollable sidebar chat list
 - [ ] Sindh Board (BIEK) content
 - [ ] Handwritten Urdu OCR
 - [ ] Offline PWA mode
@@ -561,6 +584,9 @@ docs/                       research, prompts and README assets
 - **Visual follow-ups:** a text follow-up in an image chat reuses the latest image(s) in the vision request, so “solve question 7” still sees the page.
 - **Multi-question pages:** the model lists visible question numbers and asks which one to start with; it does not attempt every question or invent numbers.
 - **Smart auto-scroll:** the chat follows new tokens until you scroll up; it resumes following when you return to the bottom.
+- **Two answer budgets:** normal mode uses a 1,800-token budget with no continuation; Think mode uses 4,096 tokens plus up to two continuation rounds. The same `think` flag drives the prompt and the token budget.
+- **Focus layout:** `body.focus-mode` hides `.topbar`, sets `--topbar-h: 0px`, and gives the chat `100dvh`; the composer and Focus button stay reachable.
+- **Sidebar scrolling:** the chat list is a flex child with `min-height: 0`, `overflow-y: auto`, and content-sized grid rows, so long histories scroll instead of clipping each row.
 
 ---
 
