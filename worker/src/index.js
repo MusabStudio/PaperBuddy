@@ -2134,6 +2134,21 @@ export default {
       return notFoundPage(req, env, url);
     }
 
+    // Force a fresh shell for the chat after a deploy. Installed PWAs can
+    // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
+    const shellVersion = "20261208f";
+    if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
+      const target = new URL(url);
+      target.searchParams.set("v", shellVersion);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: target.toString(),
+          "cache-control": "no-store, max-age=0",
+        },
+      });
+    }
+
     const res = await env.ASSETS.fetch(req);
     if (res.status === 404 && shouldShowNotFound(url.pathname)) {
       return notFoundPage(req, env, url);
