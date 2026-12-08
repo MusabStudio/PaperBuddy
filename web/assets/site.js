@@ -128,7 +128,7 @@
   function avatarMarkup(user, extraClass) {
     const avatar = user && /^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.avatar || "")) ? user.avatar : "";
     const media = user && /^media:[\w.-]+$/.test(String(user.avatar || "")) ? String(user.avatar).slice(6) : "";
-    const featured = !!user && user.featuredRose === true;
+    const featured = !!user && (user.featuredRose === true || user.featured === true);
     let frame = user && (/^frame-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.frame || "")) || String(user.frame || "") === FEATURED_FRAME) ? user.frame : "";
     if (frame === "frame-26") frame = featured ? FEATURED_FRAME : "";
     if (frame === FEATURED_FRAME && !featured) frame = "";
@@ -156,8 +156,24 @@
         a.href = "account.html";
         a.innerHTML = avatarMarkup(user) + `<span>${esc(user.name)}</span>`;
         slot.appendChild(a);
+        const nav = document.querySelector(".topbar nav");
+        if (nav) {
+          const existing = nav.querySelector('a[data-owner-link], a[href="owner.html"]');
+          if (user.owner && !existing) {
+            const o = el("a");
+            o.href = "owner.html";
+            o.textContent = "Owner";
+            o.dataset.ownerLink = "1";
+            const slotEl = nav.querySelector("#auth-slot");
+            if (slotEl) nav.insertBefore(o, slotEl); else nav.appendChild(o);
+          } else if (!user.owner && existing && existing.dataset.ownerLink) {
+            existing.remove();
+          }
+        }
       } else {
         slot.innerHTML = `<a class="btn btn-small btn-gold" href="account.html">Sign in</a>`;
+        const existing = document.querySelector('.topbar nav a[data-owner-link]');
+        if (existing) existing.remove();
       }
     } catch {
       document.dispatchEvent(new CustomEvent("pb:auth", { detail: { user: null } }));
@@ -531,5 +547,62 @@
     setTimeout(() => { if (!deferredInstall) installShow(); }, 4000);
   }
 
-  window.UI = { el, toast, api, openPdf, closeViewer, paintAuth, md, gateModal, lockPanel, avatarMarkup };
+  /* ---------- custom select ---------- */
+  function initSelect(select) {
+    const root = document.querySelector(`.pb-select[data-for="${select.id}"]`);
+    if (!root) return;
+    root.innerHTML = `
+      <button type="button" class="pb-select-btn" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(select.getAttribute("aria-label") || "Choose")}">
+        <span class="pb-select-value"></span>
+        <svg class="pb-select-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="pb-select-menu" role="listbox" hidden></div>`;
+    const btn = root.querySelector(".pb-select-btn");
+    const valueEl = root.querySelector(".pb-select-value");
+    const menu = root.querySelector(".pb-select-menu");
+    menu.innerHTML = [...select.options].map((o) => `
+      <button type="button" class="pb-select-opt" role="option" data-value="${esc(o.value)}">
+        <span>${esc(o.textContent)}</span><span class="pb-select-check" aria-hidden="true">&#10003;</span>
+      </button>`).join("");
+    function sync() {
+      const opt = select.options[select.selectedIndex] || select.options[0];
+      valueEl.textContent = opt ? opt.textContent : "";
+      root.dataset.value = select.value;
+      menu.querySelectorAll(".pb-select-opt").forEach((o) => {
+        const on = o.dataset.value === select.value;
+        o.classList.toggle("on", on);
+        o.setAttribute("aria-selected", String(on));
+      });
+    }
+    function close() { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); root.classList.remove("open"); }
+    function open() { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); root.classList.add("open"); }
+    btn.onclick = (e) => { e.stopPropagation(); menu.hidden ? open() : close(); };
+    menu.querySelectorAll(".pb-select-opt").forEach((o) => {
+      o.onclick = () => {
+        select.value = o.dataset.value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        sync();
+        close();
+      };
+    });
+    select.addEventListener("change", sync);
+    document.addEventListener("click", (e) => { if (!root.contains(e.target)) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    sync();
+    root._sync = sync;
+  }
+
+  function initSelects() {
+    document.querySelectorAll("select.pb-native").forEach(initSelect);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initSelects);
+  else initSelects();
+
+  function syncSelect(select) {
+    if (!select || !select.id) return;
+    const root = document.querySelector(`.pb-select[data-for="${select.id}"]`);
+    if (root && root._sync) root._sync();
+  }
+
+  window.UI = { el, toast, api, openPdf, closeViewer, paintAuth, md, gateModal, lockPanel, avatarMarkup, syncSelect };
 })();

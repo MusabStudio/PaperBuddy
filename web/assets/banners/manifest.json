@@ -1,0 +1,417 @@
+[
+  {
+    "id": "aespa",
+    "file": "aespa.webp",
+    "label": "Aespa"
+  },
+  {
+    "id": "anime_v1",
+    "file": "anime_v1.webp",
+    "label": "Anime V1"
+  },
+  {
+    "id": "anime_v2",
+    "file": "anime_v2.webp",
+    "label": "Anime V2"
+  },
+  {
+    "id": "anime_v3",
+    "file": "anime_v3.webp",
+    "label": "Anime V3"
+  },
+  {
+    "id": "arcade",
+    "file": "arcade.webp",
+    "label": "Arcade"
+  },
+  {
+    "id": "arcane",
+    "file": "arcane.webp",
+    "label": "Arcane"
+  },
+  {
+    "id": "atlas_banner",
+    "file": "atlas_banner.webp",
+    "label": "Atlas Banner"
+  },
+  {
+    "id": "autumn_equinox",
+    "file": "autumn_equinox.webp",
+    "label": "Autumn Equinox"
+  },
+  {
+    "id": "borderlands_4",
+    "file": "borderlands_4.webp",
+    "label": "Borderlands 4"
+  },
+  {
+    "id": "breakfast",
+    "file": "breakfast.webp",
+    "label": "Breakfast"
+  },
+  {
+    "id": "checkpoint",
+    "file": "checkpoint.webp",
+    "label": "Checkpoint"
+  },
+  {
+    "id": "chibi_cafe",
+    "file": "chibi_cafe.webp",
+    "label": "Chibi Cafe"
+  },
+  {
+    "id": "civilization_vii",
+    "file": "civilization_vii.webp",
+    "label": "Civilization Vii"
+  },
+  {
+    "id": "collectors",
+    "file": "collectors.webp",
+    "label": "Collectors"
+  },
+  {
+    "id": "cozy_valley",
+    "file": "cozy_valley.webp",
+    "label": "Cozy Valley"
+  },
+  {
+    "id": "cyberpunk",
+    "file": "cyberpunk.webp",
+    "label": "Cyberpunk"
+  },
+  {
+    "id": "dark_fantasy",
+    "file": "dark_fantasy.webp",
+    "label": "Dark Fantasy"
+  },
+  {
+    "id": "daydreaming",
+    "file": "daydreaming.webp",
+    "label": "Daydreaming"
+  },
+  {
+    "id": "disxcore",
+    "file": "disxcore.webp",
+    "label": "Disxcore"
+  },
+  {
+    "id": "dojo",
+    "file": "dojo.webp",
+    "label": "Dojo"
+  },
+  {
+    "id": "dragon_ball_daima",
+    "file": "dragon_ball_daima.webp",
+    "label": "Dragon Ball Daima"
+  },
+  {
+    "id": "dungeons_and_dragons",
+    "file": "dungeons_and_dragons.webp",
+    "label": "Dungeons And Dragons"
+  },
+  {
+    "id": "elements",
+    "file": "elements.webp",
+    "label": "Elements"
+  },
+  {
+    "id": "fall_v1",
+    "file": "fall_v1.webp",
+    "label": "Fall V1"
+  },
+  {
+    "id": "fall_v2",
+    "file": "fall_v2.webp",
+    "label": "Fall V2"
+  },
+  {
+    "id": "fantastic_4",
+    "file": "fantastic_4.webp",
+    "label": "Fantastic 4"
+  },
+  {
+    "id": "fantasy_v1",
+    "file": "fantasy_v1.webp",
+    "label": "Fantasy V1"
+  },
+  {
+    "id": "fantasy_v2",
+    "file": "fantasy_v2.webp",
+    "label": "Fantasy V2"
+  },
+  {
+    "id": "fatetrigger",
+    "file": "fatetrigger.webp",
+    "label": "Fatetrigger"
+  },
+  {
+    "id": "feelin_retro",
+    "file": "feelin_retro.webp",
+    "label": "Feelin Retro"
+  },
+  {
+    "id": "feeling_lucky",
+    "file": "feeling_lucky.webp",
+    "label": "Feeling Lucky"
+  },
+  {
+    "id": "flux",
+    "file": "flux.webp",
+    "label": "Flux"
+  },
+  {
+    "id": "galaxy",
+    "file": "galaxy.webp",
+    "label": "Galaxy"
+  },
+  {
+    "id": "ggez",
+    "file": "ggez.webp",
+    "label": "Ggez"
+  },
+  {
+    "id": "gothica",
+    "file": "gothica.webp",
+    "label": "Gothica"
+  },
+  {
+    "id": "halloween",
+    "file": "halloween.webp",
+    "label": "Halloween"
+  },
+  {
+    "id": "hearts",
+    "file": "hearts.webp",
+    "label": "Hearts"
+  },
+  {
+    "id": "insomnia",
+    "file": "insomnia.webp",
+    "label": "Insomnia"
+  },
+  {
+    "id": "its_showtime",
+    "file": "its_showtime.webp",
+    "label": "Its Showtime"
+  },
+  {
+    "id": "jennie",
+    "file": "jennie.webp",
+    "label": "Jennie"
+  },
+  {
+    "id": "kawaii_mode",
+    "file": "kawaii_mode.webp",
+    "label": "Kawaii Mode"
+  },
+  {
+    "id": "lofi_girl",
+    "file": "lofi_girl.webp",
+    "label": "Lofi Girl"
+  },
+  {
+    "id": "lofi_vibes",
+    "file": "lofi_vibes.webp",
+    "label": "Lofi Vibes"
+  },
+  {
+    "id": "lootbox",
+    "file": "lootbox.svg",
+    "label": "Lootbox"
+  },
+  {
+    "id": "love_xp",
+    "file": "love_xp.webp",
+    "label": "Love Xp"
+  },
+  {
+    "id": "lunar_eclipse",
+    "file": "lunar_eclipse.webp",
+    "label": "Lunar Eclipse"
+  },
+  {
+    "id": "lunar_new_year_2024",
+    "file": "lunar_new_year_2024.webp",
+    "label": "Lunar New Year 2024"
+  },
+  {
+    "id": "lunar_new_year_2025",
+    "file": "lunar_new_year_2025.webp",
+    "label": "Lunar New Year 2025"
+  },
+  {
+    "id": "magic_the_gathering",
+    "file": "magic_the_gathering.webp",
+    "label": "Magic The Gathering"
+  },
+  {
+    "id": "mickey",
+    "file": "mickey.webp",
+    "label": "Mickey"
+  },
+  {
+    "id": "monsters",
+    "file": "monsters.webp",
+    "label": "Monsters"
+  },
+  {
+    "id": "my_hero_academia",
+    "file": "my_hero_academia.webp",
+    "label": "My Hero Academia"
+  },
+  {
+    "id": "mythical_creatures",
+    "file": "mythical_creatures.webp",
+    "label": "Mythical Creatures"
+  },
+  {
+    "id": "neon",
+    "file": "neon.webp",
+    "label": "Neon"
+  },
+  {
+    "id": "orbs_exclusive",
+    "file": "orbs_exclusive.webp",
+    "label": "Orbs Exclusive"
+  },
+  {
+    "id": "palworld",
+    "file": "palworld.webp",
+    "label": "Palworld"
+  },
+  {
+    "id": "pirates",
+    "file": "pirates.webp",
+    "label": "Pirates"
+  },
+  {
+    "id": "rawr_xd",
+    "file": "rawr_xd.webp",
+    "label": "Rawr Xd"
+  },
+  {
+    "id": "sakura",
+    "file": "sakura.svg",
+    "label": "Sakura"
+  },
+  {
+    "id": "secret_garden",
+    "file": "secret_garden.webp",
+    "label": "Secret Garden"
+  },
+  {
+    "id": "shenanigans",
+    "file": "shenanigans.webp",
+    "label": "Shenanigans"
+  },
+  {
+    "id": "skibidi_toilet",
+    "file": "skibidi_toilet.webp",
+    "label": "Skibidi Toilet"
+  },
+  {
+    "id": "snowsgiving",
+    "file": "snowsgiving.webp",
+    "label": "Snowsgiving"
+  },
+  {
+    "id": "spirit_blossom_beyond",
+    "file": "spirit_blossom_beyond.webp",
+    "label": "Spirit Blossom Beyond"
+  },
+  {
+    "id": "spongebob",
+    "file": "spongebob.webp",
+    "label": "Spongebob"
+  },
+  {
+    "id": "spooky_night",
+    "file": "spooky_night.webp",
+    "label": "Spooky Night"
+  },
+  {
+    "id": "springtoon",
+    "file": "springtoon.webp",
+    "label": "Springtoon"
+  },
+  {
+    "id": "star_wars",
+    "file": "star_wars.webp",
+    "label": "Star Wars"
+  },
+  {
+    "id": "steampunk",
+    "file": "steampunk.webp",
+    "label": "Steampunk"
+  },
+  {
+    "id": "street_fighter",
+    "file": "street_fighter.webp",
+    "label": "Street Fighter"
+  },
+  {
+    "id": "string_lights",
+    "file": "string_lights.webp",
+    "label": "String Lights"
+  },
+  {
+    "id": "summer_bliss",
+    "file": "summer_bliss.webp",
+    "label": "Summer Bliss"
+  },
+  {
+    "id": "the_vault",
+    "file": "the_vault.webp",
+    "label": "The Vault"
+  },
+  {
+    "id": "trick_or_treat",
+    "file": "trick_or_treat.webp",
+    "label": "Trick Or Treat"
+  },
+  {
+    "id": "uncategorized",
+    "file": "uncategorized.webp",
+    "label": "Uncategorized"
+  },
+  {
+    "id": "valentines_2025",
+    "file": "valentines_2025.webp",
+    "label": "Valentines 2025"
+  },
+  {
+    "id": "valorant",
+    "file": "valorant.webp",
+    "label": "Valorant"
+  },
+  {
+    "id": "valorant_champions",
+    "file": "valorant_champions.webp",
+    "label": "Valorant Champions"
+  },
+  {
+    "id": "winter_wonderland_2023",
+    "file": "winter_wonderland_2023.webp",
+    "label": "Winter Wonderland 2023"
+  },
+  {
+    "id": "winter_wonderland_2024",
+    "file": "winter_wonderland_2024.webp",
+    "label": "Winter Wonderland 2024"
+  },
+  {
+    "id": "woodland_friends",
+    "file": "woodland_friends.webp",
+    "label": "Woodland Friends"
+  },
+  {
+    "id": "year_of_the_horse",
+    "file": "year_of_the_horse.webp",
+    "label": "Year Of The Horse"
+  },
+  {
+    "id": "zen_protocol",
+    "file": "zen_protocol.webp",
+    "label": "Zen Protocol"
+  }
+]

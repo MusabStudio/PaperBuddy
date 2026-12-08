@@ -153,6 +153,32 @@
     if (nameEl) nameEl.textContent = name;
     if (planEl) planEl.textContent = plan;
     if (userEl) userEl.title = user ? user.email : "Sign in to save chats";
+    applyChatLook(user);
+  }
+
+  function applyChatLook(user) {
+    const msgsEl = $("msgs");
+    if (msgsEl) {
+      const bg = user && user.chatBg ? String(user.chatBg) : "";
+      if (bg && /^[a-z0-9_-]+\.(webp|jpe?g|png)$/i.test(bg)) {
+        msgsEl.style.setProperty("--chat-bg", `url("/assets/backgrounds/${bg}")`);
+        msgsEl.classList.add("has-chat-bg");
+      } else {
+        msgsEl.style.removeProperty("--chat-bg");
+        msgsEl.classList.remove("has-chat-bg");
+      }
+    }
+    const brand = document.querySelector(".c2-brand-row");
+    if (brand) {
+      const banner = user && user.banner ? String(user.banner) : "";
+      if (banner && /^[a-z0-9_-]+\.(webp|svg)$/i.test(banner)) {
+        brand.style.setProperty("--side-banner", `url("/assets/banners/${banner}")`);
+        brand.classList.add("has-banner");
+      } else {
+        brand.style.removeProperty("--side-banner");
+        brand.classList.remove("has-banner");
+      }
+    }
   }
 
   const modalEl = $("c2Modal");
@@ -1531,6 +1557,7 @@
     const sel = $("curriculumSelect");
     if (!sel) return;
     if ([...sel.options].some((o) => o.value === curriculum)) sel.value = curriculum;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   const curriculumSelect = $("curriculumSelect");

@@ -1,0 +1,140 @@
+[
+  {
+    "id": "bubble_tea",
+    "file": "bubble_tea.webp",
+    "thumb": "bubble_tea.png",
+    "label": "Bubble Tea"
+  },
+  {
+    "id": "circuit",
+    "file": "circuit.webp",
+    "thumb": "circuit.png",
+    "label": "Circuit"
+  },
+  {
+    "id": "cozy_corner",
+    "file": "cozy_corner.jpg",
+    "thumb": "cozy_corner.png",
+    "label": "Cozy Corner"
+  },
+  {
+    "id": "curious_wumpus",
+    "file": "curious_wumpus.png",
+    "thumb": "curious_wumpus.png",
+    "label": "Curious Wumpus"
+  },
+  {
+    "id": "dewdrop_nap",
+    "file": "dewdrop_nap.png",
+    "thumb": "dewdrop_nap.png",
+    "label": "Dewdrop Nap"
+  },
+  {
+    "id": "discord_doodles",
+    "file": "discord_doodles.png",
+    "thumb": "discord_doodles.png",
+    "label": "Discord Doodles"
+  },
+  {
+    "id": "dreamy",
+    "file": "dreamy.jpg",
+    "thumb": "dreamy.png",
+    "label": "Dreamy"
+  },
+  {
+    "id": "ethereal_dream",
+    "file": "ethereal_dream.webp",
+    "thumb": "ethereal_dream.png",
+    "label": "Ethereal Dream"
+  },
+  {
+    "id": "harvest_farm",
+    "file": "harvest_farm.jpg",
+    "thumb": "harvest_farm.png",
+    "label": "Harvest Farm"
+  },
+  {
+    "id": "head_in_the_clouds",
+    "file": "head_in_the_clouds.jpg",
+    "thumb": "head_in_the_clouds.png",
+    "label": "Head In The Clouds"
+  },
+  {
+    "id": "honk",
+    "file": "honk.png",
+    "thumb": "honk.png",
+    "label": "Honk"
+  },
+  {
+    "id": "kawaii_cafe",
+    "file": "kawaii_cafe.jpg",
+    "thumb": "kawaii_cafe.png",
+    "label": "Kawaii Cafe"
+  },
+  {
+    "id": "lazy_loaf",
+    "file": "lazy_loaf.png",
+    "thumb": "lazy_loaf.png",
+    "label": "Lazy Loaf"
+  },
+  {
+    "id": "lofi_skyline",
+    "file": "lofi_skyline.jpg",
+    "thumb": "lofi_skyline.png",
+    "label": "Lofi Skyline"
+  },
+  {
+    "id": "love",
+    "file": "love.webp",
+    "thumb": "love.png",
+    "label": "Love"
+  },
+  {
+    "id": "mecha_v_kaiju",
+    "file": "mecha_v_kaiju.jpg",
+    "thumb": "mecha_v_kaiju.png",
+    "label": "Mecha V Kaiju"
+  },
+  {
+    "id": "mooncap_forest",
+    "file": "mooncap_forest.webp",
+    "thumb": "mooncap_forest.png",
+    "label": "Mooncap Forest"
+  },
+  {
+    "id": "mushroom_cottage",
+    "file": "mushroom_cottage.jpg",
+    "thumb": "mushroom_cottage.png",
+    "label": "Mushroom Cottage"
+  },
+  {
+    "id": "northern_lights",
+    "file": "northern_lights.jpg",
+    "thumb": "northern_lights.png",
+    "label": "Northern Lights"
+  },
+  {
+    "id": "peaceful_meadow",
+    "file": "peaceful_meadow.jpg",
+    "thumb": "peaceful_meadow.png",
+    "label": "Peaceful Meadow"
+  },
+  {
+    "id": "retro_desktop",
+    "file": "retro_desktop.jpg",
+    "thumb": "retro_desktop.png",
+    "label": "Retro Desktop"
+  },
+  {
+    "id": "starfall_tides",
+    "file": "starfall_tides.jpg",
+    "thumb": "starfall_tides.png",
+    "label": "Starfall Tides"
+  },
+  {
+    "id": "sweet_treat",
+    "file": "sweet_treat.jpg",
+    "thumb": "sweet_treat.png",
+    "label": "Sweet Treat"
+  }
+]

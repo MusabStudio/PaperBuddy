@@ -92,9 +92,9 @@
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.4.3.5.7.5 1.1V16h6v-1c0-.4.1-.8.5-1.1A6 6 0 0 0 12 3Z"/></svg>
             <span>Think</span>
           </button>
-          <label class="hero-curriculum">
+          <div class="hero-curriculum">
             <span class="hero-curriculum-label">Curriculum</span>
-            <select id="askCurriculum" aria-label="Curriculum">
+            <select id="askCurriculum" class="pb-native" aria-label="Curriculum" tabindex="-1" aria-hidden="true">
               <option value="General">General / any</option>
               <option value="ZUEB">ZUEB (Ziauddin)</option>
               <option value="BIEK">BIEK (Sindh Board)</option>
@@ -104,7 +104,8 @@
               <option value="AP">AP</option>
               <option value="Other">Other</option>
             </select>
-          </label>
+            <div class="pb-select" data-for="askCurriculum"></div>
+          </div>
           <button class="hero-send" type="submit" title="Ask Studify" aria-label="Ask Studify">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
           </button>

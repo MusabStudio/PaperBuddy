@@ -273,19 +273,19 @@ async function currentUser(req, env) {
   const token = cookieToken(req);
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT u.id, u.name, u.email, u.avatar, u.frame FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?"
+    "SELECT u.id, u.name, u.email, u.avatar, u.frame, u.banner, u.chat_bg, u.featured FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?"
   ).bind(token, Date.now()).first();
   return row || null;
 }
 
 const FEATURED_FRAME = "frame-featured-ayesha";
-// Exclusive decoration: one allowlisted account. Use the account id rather
-// than an email so the public source does not expose personal details.
-const FEATURED_USER_IDS = new Set([
-  "e9988ac5-0b7d-4721-933a-8ccde6851ba7",
-]);
+// Owner console: the site owner's account id.
+const OWNER_USER_ID = "c561a68a-2861-4ffa-841f-c0ba39f14e35";
 function isFeaturedUser(user) {
-  return !!user && FEATURED_USER_IDS.has(String(user.id || "").trim());
+  return !!user && Number(user.featured) === 1;
+}
+function isOwnerUser(user) {
+  return !!user && String(user.id || "").trim() === OWNER_USER_ID;
 }
 function normalizeFrame(user, frame) {
   const f = String(frame || "");
@@ -1397,27 +1397,46 @@ async function handleApi(req, env, url) {
     if (!allowed) return bad("Wrong admin key.", 401);
 
     const users = await env.DB.prepare(
-      "SELECT id, name, email, created_at, last_login FROM users WHERE email NOT LIKE '%@example.com' ORDER BY created_at DESC LIMIT 1000"
+      "SELECT id, name, email, avatar, frame, banner, chat_bg, featured, created_at, last_login FROM users WHERE email NOT LIKE '%@example.com' ORDER BY created_at DESC LIMIT 1000"
     ).all();
     const attempts = await env.DB.prepare(
       "SELECT user_id, COUNT(*) AS c, MAX(created_at) AS last, SUM(answered) AS answered FROM attempts GROUP BY user_id"
     ).all();
+    const chats = await env.DB.prepare(
+      "SELECT user_id, COUNT(*) AS c, MAX(updated_at) AS last FROM chats GROUP BY user_id"
+    ).all();
+    const messages = await env.DB.prepare(
+      "SELECT c.user_id, COUNT(*) AS c FROM chat_messages m JOIN chats c ON c.id = m.chat_id GROUP BY c.user_id"
+    ).all();
 
     const amap = {};
     for (const a of attempts.results || []) amap[a.user_id] = a;
+    const cmap = {};
+    for (const c of chats.results || []) cmap[c.user_id] = c;
+    const mmap = {};
+    for (const m of messages.results || []) mmap[m.user_id] = m;
 
     const now = Date.now();
     const day = 864e5;
     const rows = (users.results || []).map((u) => {
       const a = amap[u.id] || {};
+      const c = cmap[u.id] || {};
+      const m = mmap[u.id] || {};
       return {
         name: u.name,
         email: u.email,
+        avatar: u.avatar || "",
+        frame: u.frame || "",
+        banner: u.banner || "",
+        chatBg: u.chat_bg || "",
+        featured: Number(u.featured) === 1,
         joined: u.created_at,
         lastLogin: u.last_login || 0,
         attempts: a.c || 0,
         answers: a.answered || 0,
         lastAttempt: a.last || 0,
+        chats: c.c || 0,
+        messages: m.c || 0,
         status: !a.c ? "registered, never practised" : (a.last > now - 7 * day ? "active" : "inactive"),
       };
     });
@@ -1437,11 +1456,108 @@ async function handleApi(req, env, url) {
         neverPractised: rows.filter((r) => r.attempts === 0).length,
         attempts: (attempts.results || []).reduce((n, a) => n + a.c, 0),
         answers: (attempts.results || []).reduce((n, a) => n + (a.answered || 0), 0),
+        chats: (chats.results || []).reduce((n, c) => n + c.c, 0),
+        messages: (messages.results || []).reduce((n, m) => n + m.c, 0),
+        featured: rows.filter((r) => r.featured).length,
       },
       signups,
       users: rows,
       generatedAt: now,
     });
+  }
+
+  if (path === "/owner/overview" && method === "GET") {
+    const me = await currentUser(req, env);
+    if (!me || !isOwnerUser(me)) return bad("Owner only.", 403);
+
+    const users = await env.DB.prepare(
+      "SELECT id, name, email, avatar, frame, banner, chat_bg, featured, created_at, last_login, last_active FROM users ORDER BY created_at DESC LIMIT 1000"
+    ).all();
+    const attempts = await env.DB.prepare(
+      "SELECT user_id, COUNT(*) AS c, MAX(created_at) AS last, SUM(answered) AS answered FROM attempts GROUP BY user_id"
+    ).all();
+    const chats = await env.DB.prepare(
+      "SELECT user_id, COUNT(*) AS c, MAX(updated_at) AS last FROM chats GROUP BY user_id"
+    ).all();
+    const messages = await env.DB.prepare(
+      "SELECT c.user_id, COUNT(*) AS c FROM chat_messages m JOIN chats c ON c.id = m.chat_id GROUP BY c.user_id"
+    ).all();
+    const imageCount = await env.DB.prepare("SELECT COUNT(*) AS c FROM chat_images").first();
+    const shareCount = await env.DB.prepare("SELECT COUNT(*) AS c FROM chat_shares").first();
+
+    const amap = {};
+    for (const a of attempts.results || []) amap[a.user_id] = a;
+    const cmap = {};
+    for (const c of chats.results || []) cmap[c.user_id] = c;
+    const mmap = {};
+    for (const m of messages.results || []) mmap[m.user_id] = m;
+
+    const rows = (users.results || []).map((u) => {
+      const a = amap[u.id] || {};
+      const c = cmap[u.id] || {};
+      const m = mmap[u.id] || {};
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        avatar: u.avatar || "",
+        frame: u.frame || "",
+        banner: u.banner || "",
+        chatBg: u.chat_bg || "",
+        featured: Number(u.featured) === 1,
+        owner: isOwnerUser(u),
+        joined: u.created_at,
+        lastLogin: u.last_login || 0,
+        lastActive: u.last_active || 0,
+        attempts: a.c || 0,
+        answers: a.answered || 0,
+        lastAttempt: a.last || 0,
+        chats: c.c || 0,
+        messages: m.c || 0,
+      };
+    });
+
+    const recentChats = await env.DB.prepare(
+      "SELECT c.id, c.title, c.updated_at, u.name, u.email, u.avatar, u.frame, u.banner, u.featured FROM chats c JOIN users u ON u.id = c.user_id ORDER BY c.updated_at DESC LIMIT 12"
+    ).all();
+
+    const now = Date.now();
+    const day = 864e5;
+    return json({
+      stats: {
+        users: rows.length,
+        newToday: rows.filter((r) => r.joined > now - day).length,
+        active7d: rows.filter((r) => r.lastActive > now - 7 * day || r.lastAttempt > now - 7 * day).length,
+        chats: rows.reduce((n, r) => n + r.chats, 0),
+        messages: rows.reduce((n, r) => n + r.messages, 0),
+        attempts: rows.reduce((n, r) => n + r.attempts, 0),
+        images: imageCount ? imageCount.c : 0,
+        shares: shareCount ? shareCount.c : 0,
+        featured: rows.filter((r) => r.featured).length,
+      },
+      users: rows,
+      recentChats: recentChats.results || [],
+      generatedAt: now,
+    });
+  }
+
+  if (path === "/owner/featured" && method === "POST") {
+    const me = await currentUser(req, env);
+    if (!me || !isOwnerUser(me)) return bad("Owner only.", 403);
+    const body = await req.json().catch(() => ({}));
+    const userId = String(body.userId || "");
+    const featured = !!body.featured;
+    if (!userId) return bad("Missing user.", 400);
+    const target = await env.DB.prepare("SELECT id, name, email FROM users WHERE id = ?").bind(userId).first();
+    if (!target) return bad("User not found.", 404);
+    if (featured) {
+      await env.DB.prepare("UPDATE users SET featured = 1, frame = ? WHERE id = ?")
+        .bind(FEATURED_FRAME, userId).run();
+    } else {
+      await env.DB.prepare("UPDATE users SET featured = 0, frame = CASE WHEN frame IN (?, 'frame-26') THEN '' ELSE frame END WHERE id = ?")
+        .bind(FEATURED_FRAME, userId).run();
+    }
+    return json({ ok: true, userId, featured, name: target.name, email: target.email });
   }
 
   if (path === "/capabilities" && method === "GET") {
@@ -1520,14 +1636,19 @@ async function handleApi(req, env, url) {
     const user = await currentUser(req, env);
     if (!user) return bad("Sign in.", 401);
     const body = await req.json().catch(() => ({}));
-    const avatar = String(body.avatar || "");
-    const rawFrame = String(body.frame || "");
+    const has = (k) => Object.prototype.hasOwnProperty.call(body, k);
+    const avatar = has("avatar") ? String(body.avatar || "") : String(user.avatar || "");
+    const rawFrame = has("frame") ? String(body.frame || "") : String(user.frame || "");
+    const banner = has("banner") ? String(body.banner || "") : String(user.banner || "");
+    const chatBg = has("chatBg") ? String(body.chatBg || "") : String(user.chat_bg || "");
     if (avatar && !/^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(avatar) && !/^media:[\w.-]+$/.test(avatar)) return bad("Unknown avatar.", 400);
     const frame = normalizeFrame(user, rawFrame);
-    if (rawFrame && frame !== rawFrame) return bad("Unknown frame.", 400);
-    await env.DB.prepare("UPDATE users SET avatar = ?, frame = ? WHERE id = ?")
-      .bind(avatar, frame, user.id).run();
-    return json({ ok: true, avatar, frame });
+    if (has("frame") && rawFrame && frame !== rawFrame) return bad("Unknown frame.", 400);
+    if (banner && !/^[a-z0-9_-]+\.(webp|svg)$/i.test(banner)) return bad("Unknown banner.", 400);
+    if (chatBg && !/^[a-z0-9_-]+\.(webp|jpe?g|png)$/i.test(chatBg)) return bad("Unknown chat background.", 400);
+    await env.DB.prepare("UPDATE users SET avatar = ?, frame = ?, banner = ?, chat_bg = ? WHERE id = ?")
+      .bind(avatar, frame, banner, chatBg, user.id).run();
+    return json({ ok: true, avatar, frame, banner, chatBg });
   }
 
   if (path === "/me" && method === "GET") {
@@ -1552,7 +1673,10 @@ async function handleApi(req, env, url) {
         email: user.email,
         avatar: user.avatar || "",
         frame: normalizeFrame(user, user.frame),
+        banner: user.banner || "",
+        chatBg: user.chat_bg || "",
         featuredRose: isFeaturedUser(user),
+        owner: isOwnerUser(user),
       },
       attempts,
       streak,

@@ -112,6 +112,7 @@
     <section class="section" id="profile" hidden>
       <div class="split">
         <div class="panel">
+          <div class="profile-banner" id="profileBanner" hidden></div>
           <div class="profile-head">
             <div class="profile-avatar" id="p-avatar"></div>
             <div><h3 id="p-name">—</h3><p id="p-email">—</p></div>
@@ -141,13 +142,34 @@
         <div class="section-head" style="margin-bottom:0">
           <span class="chip">Profile picture</span>
           <h3>Choose your look</h3>
-          <p class="section-sub">Pick one of 40 avatars and an animated frame, or upload your own image (max 5 MB). Hover a frame to preview its animation. It appears on your profile, header and chat.</p>
+          <p class="section-sub">Choose an avatar, frame, profile banner and chat background. Upload your own image (max 5 MB). Your look appears on your profile, header and chat.</p>
         </div>
-        <h4 style="margin:14px 0 0">Avatar</h4>
-        <div class="avatar-grid" id="avatarGrid"></div>
-        <h4 style="margin:18px 0 0">Animated frame</h4>
-        <div class="frame-grid" id="frameGrid"></div>
-        <p class="featured-note" id="featuredNote" hidden>Ring of Roses Blue is a featured decoration unlocked for your account.</p>
+        <div class="look-tabs" id="lookTabs" role="tablist">
+          <button type="button" data-look="avatar" class="on">Avatar</button>
+          <button type="button" data-look="frames">Frames</button>
+          <button type="button" data-look="banners">Banner</button>
+          <button type="button" data-look="chatbg">Chat background</button>
+        </div>
+
+        <div class="look-pane" data-pane="avatar">
+          <div class="avatar-grid" id="avatarGrid"></div>
+        </div>
+
+        <div class="look-pane" data-pane="frames" hidden>
+          <div class="frame-grid" id="frameGrid"></div>
+          <p class="featured-note" id="featuredNote" hidden>Ring of Roses Blue is a featured decoration unlocked for your account.</p>
+        </div>
+
+        <div class="look-pane" data-pane="banners" hidden>
+          <p class="section-sub" style="margin:4px 0 10px">Shown on your profile and behind your name in chat.</p>
+          <div class="banner-grid" id="bannerGrid"></div>
+        </div>
+
+        <div class="look-pane" data-pane="chatbg" hidden>
+          <p class="section-sub" style="margin:4px 0 10px">A background behind your chat messages.</p>
+          <div class="bg-grid" id="bgGrid"></div>
+        </div>
+
         <input type="file" id="customAvatarFile" accept="image/png,image/jpeg,image/webp" hidden>
       </div>
 

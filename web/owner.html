@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Private PaperBuddy owner console.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0b2545">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1a2b">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <title>Owner console | PaperBuddy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/app2.css">
+  <link rel="stylesheet" href="assets/premium.css">
+  <style>
+    .owner-wrap { max-width: 1180px; margin: 0 auto; }
+    .owner-gate { max-width: 440px; margin: 60px auto; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 24px; text-align: center; }
+    .owner-gate h2 { margin: 0 0 8px; color: var(--navy); font-family: "Baloo 2", sans-serif; }
+    .owner-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .owner-stat { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+    .owner-stat span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+    .owner-stat strong { display: block; font-family: "Baloo 2", sans-serif; font-size: 28px; line-height: 1.1; color: var(--navy); }
+    .owner-panel { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 18px; }
+    .owner-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .owner-head h2 { margin: 0; color: var(--navy); font-family: "Baloo 2", sans-serif; }
+    .owner-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .owner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .owner-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .owner-table th, .owner-table td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #eef2f9; vertical-align: middle; }
+    .owner-table th { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+    .owner-table tr:hover td { background: #fafcff; }
+    .owner-look { display: inline-flex; }
+    .owner-look .avatar-frame { --av-size: 36px; }
+    .owner-banner { display: inline-block; width: 64px; height: 24px; border-radius: 6px; background-size: cover; background-position: center; border: 1px solid var(--line); vertical-align: middle; }
+    .owner-tag { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; margin-left: 5px; vertical-align: middle; }
+    .owner-tag.owner { background: #fff1c9; color: #8a5a00; }
+    .owner-tag.featured { background: #ffe4ef; color: #a3184b; }
+    .owner-btn { border: 1px solid var(--line); background: #fff; color: #33435c; border-radius: 999px; padding: 6px 11px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .owner-btn:hover { border-color: #cfdcf2; color: #1d4f8c; }
+    .owner-btn.gold { background: #fff6da; border-color: #f0d48a; color: #8a5a00; }
+    .owner-btn.danger { color: #b42318; border-color: #f3c7c3; background: #fff7f6; }
+    .owner-chat { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #eef2f9; }
+    .owner-chat:last-child { border-bottom: 0; }
+    .owner-chat .owner-look .avatar-frame { --av-size: 30px; }
+    .owner-chat-copy { min-width: 0; flex: 1 1 auto; }
+    .owner-chat-copy strong { display: block; color: var(--navy); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .owner-chat-copy span { display: block; color: var(--muted); font-size: 11.5px; }
+    .owner-chat time { color: var(--muted); font-size: 11px; flex: 0 0 auto; }
+    .owner-search { flex: 1 1 220px; min-width: 180px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 999px; font: inherit; }
+    .owner-empty { text-align: center; color: #889; padding: 18px; }
+    [data-theme="dark"] .owner-gate, [data-theme="dark"] .owner-stat, [data-theme="dark"] .owner-panel { background: #152238; border-color: #24344f; }
+    [data-theme="dark"] .owner-stat strong, [data-theme="dark"] .owner-head h2, [data-theme="dark"] .owner-chat-copy strong { color: #e9f0fb; }
+    [data-theme="dark"] .owner-table th, [data-theme="dark"] .owner-table td, [data-theme="dark"] .owner-chat { border-color: #24344f; }
+    [data-theme="dark"] .owner-table tr:hover td { background: #1a2b45; }
+    [data-theme="dark"] .owner-btn { background: #1a2942; border-color: #2a3d5c; color: #c7d6ec; }
+    @media (max-width: 760px) {
+      .owner-table, .owner-table tbody, .owner-table tr, .owner-table td { display: block; width: 100%; }
+      .owner-table thead { display: none; }
+      .owner-table tr { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; margin-bottom: 10px; }
+      .owner-table td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 5px 0; text-align: right; }
+      .owner-table td::before { content: attr(data-label); color: var(--muted); font-weight: 600; text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="logo">Z</span>
+      <div><div class="brand-title">PaperBuddy</div><div class="brand-sub">Owner console</div></div>
+    </a>
+    <nav>
+      <a href="index.html">Back to site</a>
+      <a href="admin.html">Admin panel</a>
+      <a href="account.html">My account</a>
+      <span id="auth-slot"></span>
+    </nav>
+  </header>
+
+  <main style="padding: 26px 16px 60px">
+    <div class="owner-wrap">
+      <section class="owner-gate" id="ownerGate">
+        <h2>Owner only</h2>
+        <p class="section-sub" style="margin-top:0" id="ownerGateText">Checking your session…</p>
+        <a class="btn btn-gold" id="ownerSignin" href="account.html?next=owner.html">Sign in</a>
+      </section>
+
+      <section id="ownerPanel" hidden>
+        <div class="owner-head">
+          <div>
+            <span class="chip">Owner</span>
+            <h2>Control room</h2>
+            <p id="ownerStamp"></p>
+          </div>
+          <div class="owner-actions">
+            <button class="btn btn-small" id="ownerRefresh" type="button">Refresh</button>
+            <button class="btn btn-small" id="ownerAdmin" type="button">Admin panel</button>
+          </div>
+        </div>
+
+        <div class="owner-grid" id="ownerStats"></div>
+
+        <div class="owner-panel">
+          <div class="owner-head">
+            <div>
+              <h2>People</h2>
+              <p>Every account, its chosen look and the exclusive decoration.</p>
+            </div>
+            <input class="owner-search" id="ownerSearch" placeholder="Search name or email" autocomplete="off">
+          </div>
+          <div style="overflow-x:auto">
+            <table class="owner-table">
+              <thead><tr><th>Look</th><th>Name</th><th>Email</th><th>Joined</th><th>Chats</th><th>Messages</th><th>Attempts</th><th>Rose</th></tr></thead>
+              <tbody id="ownerRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="owner-panel">
+          <div class="owner-head">
+            <div>
+              <h2>Recent chats</h2>
+              <p>The newest conversations across the site.</p>
+            </div>
+          </div>
+          <div id="ownerChats"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="assets/site.js" defer></script>
+  <script src="assets/owner.js" defer></script>
+</body>
+</html>

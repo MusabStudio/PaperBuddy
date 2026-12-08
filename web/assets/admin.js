@@ -36,7 +36,8 @@
     const cards = [
       ["Users", s.users], ["Joined today", s.newToday], ["Last 7 days", s.new7d],
       ["Active 7d", s.active7d], ["Never practised", s.neverPractised],
-      ["Attempts", s.attempts], ["Answers", s.answers]
+      ["Attempts", s.attempts], ["Answers", s.answers], ["Chats", s.chats || 0], ["Messages", s.messages || 0],
+      ["Featured", s.featured || 0]
     ];
     $("stats").innerHTML = cards.map(([k, v]) =>
       `<div class="stat-card"><span>${k}</span><strong>${v}</strong></div>`).join("");
@@ -51,16 +52,18 @@
       const tag = u.attempts === 0 ? "never" : (u.status === "active" ? "active" : "inactive");
       const label = u.attempts === 0 ? "never practised" : u.status;
       return `<tr>
-        <td data-label="Name">${esc(u.name)}</td>
+        <td data-label="Name">${esc(u.name)}${u.featured ? ' <span class="tag active">featured</span>' : ''}</td>
+        <td data-label="Look"><span class="admin-look">${window.UI.avatarMarkup({ ...u, featuredRose: u.featured })}</span></td>
         <td data-label="Email">${esc(u.email)}</td>
+        <td data-label="Banner">${u.banner ? `<span class="admin-banner" style="background-image:url('/assets/banners/${encodeURIComponent(u.banner)}')"></span>` : '<span class="admin-muted">&#8212;</span>'}</td>
         <td data-label="Joined">${fmt(u.joined)}</td>
         <td data-label="Last login">${fmt(u.lastLogin)}</td>
+        <td data-label="Chats">${u.chats || 0}</td>
+        <td data-label="Messages">${u.messages || 0}</td>
         <td data-label="Attempts">${u.attempts}</td>
-        <td data-label="Answers">${u.answers}</td>
-        <td data-label="Last attempt">${fmt(u.lastAttempt)}</td>
         <td data-label="Status"><span class="tag ${tag}">${label}</span></td>
       </tr>`;
-    }).join("") : `<tr><td colspan="8" style="text-align:center;color:#889;padding:20px">No users match.</td></tr>`;
+    }).join("") : `<tr><td colspan="10" style="text-align:center;color:#889;padding:20px">No users match.</td></tr>`;
   }
 
   $("unlock").onclick = () => {
@@ -98,9 +101,11 @@
   };
 
   $("csv").onclick = () => {
-    const head = "name,email,joined,last_login,attempts,answers,last_attempt,status\n";
+    const head = "name,email,avatar,frame,banner,chat_bg,joined,last_login,chats,messages,attempts,answers,last_attempt,status\n";
     const body = (data.users || []).map((u) => [
-      JSON.stringify(u.name), JSON.stringify(u.email), fmt(u.joined), fmt(u.lastLogin), u.attempts, u.answers, fmt(u.lastAttempt), u.status
+      JSON.stringify(u.name), JSON.stringify(u.email), JSON.stringify(u.avatar || ""), JSON.stringify(u.frame || ""),
+      JSON.stringify(u.banner || ""), JSON.stringify(u.chatBg || ""), fmt(u.joined), fmt(u.lastLogin),
+      u.chats || 0, u.messages || 0, u.attempts, u.answers, fmt(u.lastAttempt), u.status
     ].join(",")).join("\n");
     const blob = new Blob([head + body], { type: "text/csv" });
     const a = document.createElement("a");

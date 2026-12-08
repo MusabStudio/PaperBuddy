@@ -1416,6 +1416,36 @@
 [data-theme="dark"] .c2-more-sep { background: #2a3d5c; }
 [data-theme="dark"] .c2-more-danger { color: #ff9b91 !important; }
 [data-theme="dark"] .c2-more-danger:hover { background: #3a1d1a !important; }
+
+/* chosen chat background and sidebar banner */
+.c2-msgs.has-chat-bg {
+  background-image:
+    linear-gradient(rgba(255,255,255,.86), rgba(255,255,255,.9)),
+    var(--chat-bg);
+  background-size: cover;
+  background-position: center;
+  background-attachment: local;
+}
+[data-theme="dark"] .c2-msgs.has-chat-bg {
+  background-image:
+    linear-gradient(rgba(15,26,43,.9), rgba(15,26,43,.93)),
+    var(--chat-bg);
+}
+.c2-brand-row {
+  background-size: cover;
+  background-position: center;
+  border-radius: 12px;
+}
+.c2-brand-row.has-banner {
+  background-image:
+    linear-gradient(rgba(11,37,69,.55), rgba(11,37,69,.72)),
+    var(--side-banner);
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.c2-brand-row.has-banner strong,
+.c2-brand-row.has-banner span { color: #fff; }
+.c2-brand-row.has-banner .c2-brand-mark { color: #ffd166; }
 </style>
 </head>
 <body class="chat-page">
@@ -1453,9 +1483,9 @@
       <button class="c2-new" id="newChat" type="button">
         <span class="c2-plus">+</span><span>New chat</span>
       </button>
-      <label class="c2-curriculum" title="Curriculum for your questions">
+      <div class="c2-curriculum" title="Curriculum for your questions">
         <span>Curriculum</span>
-        <select id="curriculumSelect" aria-label="Curriculum">
+        <select id="curriculumSelect" class="pb-native" aria-label="Curriculum" tabindex="-1" aria-hidden="true">
           <option value="General">General / any</option>
           <option value="ZUEB">ZUEB (Ziauddin)</option>
           <option value="BIEK">BIEK (Sindh Board)</option>
@@ -1465,7 +1495,8 @@
           <option value="AP">AP</option>
           <option value="Other">Other</option>
         </select>
-      </label>
+        <div class="pb-select" data-for="curriculumSelect"></div>
+      </div>
 
       <div class="c2-search-wrap">
         <span class="c2-search-icon" aria-hidden="true">⌕</span>
@@ -1501,7 +1532,7 @@
           <strong id="c2UserName">Guest</strong>
           <span id="c2UserPlan">Sign in to save chats</span>
         </div>
-        <a class="c2-user-settings" href="account.html" title="Account settings" aria-label="Account settings">⚙</a>
+        <a class="c2-user-settings" href="account.html#customize" title="Account settings" aria-label="Account settings">⚙</a>
       </div>
     </aside>
 

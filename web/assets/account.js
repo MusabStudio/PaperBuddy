@@ -74,6 +74,73 @@
     return { thumb: n, deco: n };
   }
 
+  let BANNERS = [];
+  let BACKGROUNDS = [];
+
+  function applyBanner(user) {
+    const el = $("profileBanner");
+    if (!el) return;
+    const file = user && user.banner ? String(user.banner) : "";
+    if (file && /^[a-z0-9_-]+\.(webp|svg)$/i.test(file)) {
+      el.hidden = false;
+      el.style.backgroundImage = `url("/assets/banners/${file}")`;
+    } else {
+      el.hidden = true;
+      el.style.backgroundImage = "";
+    }
+  }
+
+  function renderBanners(user) {
+    const grid = $("bannerGrid");
+    if (!grid) return;
+    const current = user && user.banner ? user.banner : "";
+    grid.innerHTML = `<button class="banner-option none${!current ? " on" : ""}" data-banner="" type="button"><span>None</span></button>` +
+      BANNERS.map((b) => `
+        <button class="banner-option${current === b.file ? " on" : ""}" data-banner="${b.file}" type="button" title="${b.label}">
+          <img src="/assets/banners/${b.file}" alt="${b.label}" loading="lazy">
+          <small>${b.label}</small>
+        </button>`).join("");
+    grid.querySelectorAll("[data-banner]").forEach((btn) => {
+      btn.onclick = () => saveProfile({ banner: btn.dataset.banner });
+    });
+  }
+
+  function renderBackgrounds(user) {
+    const grid = $("bgGrid");
+    if (!grid) return;
+    const current = user && user.chatBg ? user.chatBg : "";
+    grid.innerHTML = `<button class="bg-option none${!current ? " on" : ""}" data-bg="" type="button"><span>None</span></button>` +
+      BACKGROUNDS.map((b) => {
+        const thumb = b.thumb ? `/assets/backgrounds/thumbnails/${b.thumb}` : `/assets/backgrounds/${b.file}`;
+        return `
+        <button class="bg-option${current === b.file ? " on" : ""}" data-bg="${b.file}" type="button" title="${b.label}">
+          <img src="${thumb}" alt="${b.label}" loading="lazy">
+          <small>${b.label}</small>
+        </button>`;
+      }).join("");
+    grid.querySelectorAll("[data-bg]").forEach((btn) => {
+      btn.onclick = () => saveProfile({ chatBg: btn.dataset.bg });
+    });
+  }
+
+  async function loadLookAssets() {
+    try {
+      const [b, g] = await Promise.all([
+        fetch("/assets/banners/manifest.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        fetch("/assets/backgrounds/manifest.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+      ]);
+      BANNERS = Array.isArray(b) ? b : [];
+      BACKGROUNDS = Array.isArray(g) ? g : [];
+    } catch {
+      BANNERS = [];
+      BACKGROUNDS = [];
+    }
+    if (window.AUTH && window.AUTH.user) {
+      renderCustomize(window.AUTH.user);
+      applyBanner(window.AUTH.user);
+    }
+  }
+
   function avatarSrc(user) {
     if (user && /^media:[\w.-]+$/.test(String(user.avatar || ""))) {
       return "/api/media/" + String(user.avatar).slice(6);
@@ -147,6 +214,9 @@
     frames.querySelectorAll("[data-frame]").forEach((b) => {
       b.onclick = () => saveProfile({ frame: b.dataset.frame });
     });
+    renderBanners(user);
+    renderBackgrounds(user);
+    applyBanner(user);
   }
 
 
@@ -189,13 +259,30 @@
     try {
       const res = await API("/profile/avatar", {
         method: "POST",
-        body: JSON.stringify({ avatar: next.avatar || "", frame: next.frame || "" }),
+        body: JSON.stringify({
+          avatar: next.avatar || "",
+          frame: next.frame || "",
+          banner: next.banner || "",
+          chatBg: next.chatBg || "",
+        }),
       });
-      Object.assign(current, { avatar: res.avatar || "", frame: res.frame || "" });
+      Object.assign(current, {
+        avatar: res.avatar || "",
+        frame: res.frame || "",
+        banner: res.banner || "",
+        chatBg: res.chatBg || "",
+      });
       window.AUTH.user = current;
-      const av = $("p-avatar");
-      if (av) av.innerHTML = window.UI.avatarMarkup(current);
-      renderCustomize(current);
+      if ("banner" in patch) {
+        document.querySelectorAll("[data-banner]").forEach((b) => b.classList.toggle("on", (b.dataset.banner || "") === (current.banner || "")));
+        applyBanner(current);
+      } else if ("chatBg" in patch) {
+        document.querySelectorAll("[data-bg]").forEach((b) => b.classList.toggle("on", (b.dataset.bg || "") === (current.chatBg || "")));
+      } else {
+        const av = $("p-avatar");
+        if (av) av.innerHTML = window.UI.avatarMarkup(current);
+        renderCustomize(current);
+      }
       window.UI.paintAuth();
       window.UI.toast("Profile updated");
     } catch (e) {
@@ -225,6 +312,7 @@
     window.AUTH.user = user;
     $("p-avatar").innerHTML = window.UI.avatarMarkup(user);
     renderCustomize(user);
+    applyBanner(user);
     $("p-name").textContent = user.name;
     $("p-email").textContent = user.email;
     $("p-attempts").textContent = data.totals.attempts;
@@ -357,6 +445,19 @@
     } catch {}
   }
 
+  const lookTabs = $("lookTabs");
+  if (lookTabs) {
+    lookTabs.querySelectorAll("[data-look]").forEach((btn) => {
+      btn.onclick = () => {
+        lookTabs.querySelectorAll("[data-look]").forEach((b) => b.classList.toggle("on", b === btn));
+        document.querySelectorAll(".look-pane").forEach((pane) => {
+          pane.hidden = pane.dataset.pane !== btn.dataset.look;
+        });
+      };
+    });
+  }
+
+  loadLookAssets();
   load();
   loadClasses();
 })();

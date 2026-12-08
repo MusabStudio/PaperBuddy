@@ -14,6 +14,7 @@
     const saved = localStorage.getItem(CURRICULUM_KEY);
     if (saved && [...curriculum.options].some((o) => o.value === saved)) curriculum.value = saved;
   } catch {}
+  if (window.UI && window.UI.syncSelect) window.UI.syncSelect(curriculum);
 
   function paintThink() {
     think.classList.toggle("on", thinkOn);

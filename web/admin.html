@@ -67,6 +67,14 @@
     .tag.never { background: #fdecec; color: #a11; }
     .gate { max-width: 420px; margin: 60px auto; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
     .table-wrap { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 6px; overflow-x: auto; }
+    .admin-look { display: inline-flex; }
+    .admin-look .avatar-frame { --av-size: 34px; }
+    .admin-banner {
+      display: inline-block; width: 72px; height: 26px; border-radius: 6px;
+      background-size: cover; background-position: center; border: 1px solid var(--line);
+      vertical-align: middle;
+    }
+    .admin-muted { color: #889; }
 
     @media (max-width: 720px) {
       .table-wrap { background: transparent; border: 0; padding: 0; overflow: visible; }
@@ -98,7 +106,7 @@
       <span class="logo">Z</span>
       <div><div class="brand-title">PaperBuddy</div><div class="brand-sub">Admin</div></div>
     </a>
-    <nav><a href="index.html">Back to site</a></nav>
+    <nav><a href="owner.html">Owner console</a><a href="index.html">Back to site</a></nav>
   </header>
 
   <main style="padding:26px 16px 60px">
@@ -139,7 +147,7 @@
 
         <div class="table-wrap">
           <table class="admin-table">
-            <thead><tr><th>Name</th><th>Email</th><th>Joined</th><th>Last login</th><th>Attempts</th><th>Answers</th><th>Last attempt</th><th>Status</th></tr></thead>
+            <thead><tr><th>Name</th><th>Look</th><th>Email</th><th>Banner</th><th>Joined</th><th>Last login</th><th>Chats</th><th>Messages</th><th>Attempts</th><th>Status</th></tr></thead>
             <tbody id="rows"></tbody>
           </table>
         </div>
