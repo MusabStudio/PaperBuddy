@@ -2197,7 +2197,7 @@ export default {
 
     // Force a fresh shell for the chat after a deploy. Installed PWAs can
     // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
-    const shellVersion = "20261208l";
+    const shellVersion = "20261208m";
     if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
       const target = new URL(url);
       target.searchParams.set("v", shellVersion);

@@ -1984,9 +1984,12 @@
 
   /* ---------- collapsible sidebar ---------- */
   const chatShell = document.querySelector(".c2");
+  const sideEl = $("side");
   const sidebarToggle = $("sidebarToggle");
   const SIDEBAR_KEY = "pb_sidebar_pinned_v2";
   let sidebarPinned = false;
+  let peekTimer = null;
+  let sidebarHover = false;
   try { sidebarPinned = localStorage.getItem(SIDEBAR_KEY) === "1"; } catch {}
 
   function chatDesktop() { return window.innerWidth > 860; }
@@ -1997,12 +2000,30 @@
       return;
     }
     chatShell.classList.toggle("sidebar-collapsed", !sidebarPinned);
-    chatShell.classList.remove("sidebar-peek");
+    if (sidebarPinned) {
+      clearTimeout(peekTimer);
+      chatShell.classList.remove("sidebar-peek");
+    }
     if (sidebarToggle) {
       sidebarToggle.setAttribute("aria-expanded", String(sidebarPinned));
       sidebarToggle.title = sidebarPinned ? "Collapse sidebar" : "Expand sidebar";
       sidebarToggle.setAttribute("aria-label", sidebarToggle.title);
     }
+  }
+  function peekOn() {
+    if (!chatDesktop() || sidebarPinned || !chatShell) return;
+    sidebarHover = true;
+    clearTimeout(peekTimer);
+    chatShell.classList.add("sidebar-peek");
+  }
+  function peekOff() {
+    if (!chatDesktop() || sidebarPinned || !chatShell) return;
+    sidebarHover = false;
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => {
+      if (sidebarHover || sidebarPinned) return;
+      chatShell.classList.remove("sidebar-peek");
+    }, 200);
   }
   if (chatShell && sidebarToggle) {
     applySidebar();
@@ -2011,6 +2032,12 @@
       try { localStorage.setItem(SIDEBAR_KEY, sidebarPinned ? "1" : "0"); } catch {}
       applySidebar();
     };
+    sidebarToggle.addEventListener("mouseenter", peekOn);
+    sidebarToggle.addEventListener("mouseleave", peekOff);
+    if (sideEl) {
+      sideEl.addEventListener("mouseenter", peekOn);
+      sideEl.addEventListener("mouseleave", peekOff);
+    }
     window.addEventListener("resize", applySidebar);
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "b") {

@@ -1076,16 +1076,19 @@
     .c2-ico { display: none; pointer-events: none; }
     @media (min-width: 861px) {
       .c2-sidebar-toggle { display: grid; }
-      body.chat-page .c2-sidebar-toggle { position: absolute; top: 9px; left: 14px; }
+      body.chat-page .c2-sidebar-toggle { position: absolute; top: 12px; left: 14px; }
       body.chat-page .c2-bar { padding-left: 52px; }
-      body.chat-page .c2-brand-row { padding-left: 46px; }
+      body.chat-page .c2-brand-row { padding-left: 42px; }
       body.chat-page .c2.sidebar-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
       body.chat-page .c2.sidebar-collapsed .c2-side {
         position: absolute; left: 0; top: 0; bottom: 0; width: 300px; height: 100%;
-        opacity: 0; transform: scale(.985); transform-origin: left center;
-        pointer-events: none; visibility: hidden; z-index: 28;
+        opacity: 0; visibility: hidden; pointer-events: none; z-index: 28;
+        transform: none; transition: none;
         box-shadow: 0 24px 60px rgba(0, 0, 0, .18);
-        transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s;
+      }
+      body.chat-page .c2.sidebar-collapsed.sidebar-peek .c2-side {
+        opacity: 1; visibility: visible; pointer-events: auto;
+        transform: none; transition: none;
       }
       body.chat-page .c2.sidebar-collapsed .c2-main { grid-column: 1 / -1; }
       body.chat-page .c2.sidebar-collapsed .c2-ico-expand { display: block; }
@@ -2106,7 +2109,7 @@
   </div>
 
   <script src="assets/library.js"></script>
-  <script src="assets/site.js?v=20261208l"></script>
+  <script src="assets/site.js?v=20261208m"></script>
   <script src="assets/glass.js"></script>
   <script src="assets/widget.js"></script>
   <script src="assets/premium.js"></script>
@@ -2118,6 +2121,6 @@
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="assets/chat2.js?v=20261208l"></script>
+  <script src="assets/chat2.js?v=20261208m"></script>
 </body>
 </html>
