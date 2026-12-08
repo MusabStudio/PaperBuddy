@@ -156,6 +156,22 @@ A shared image link is public but unguessable.
 
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🧠 Long-term memory
+
+Studify remembers what you asked in previous chats. A new session can recall your earlier questions, subjects, exam dates and documents — scoped to your account.
+
+</td>
+<td width="50%" valign="top">
+
+### 📐 Maths that explains everything
+
+Every symbol is defined, every rule is stated, every algebraic step is shown, and every step gets a reason. The final answer always comes with a quick check.
+
+</td>
+</tr>
 </table>
 
 ---
@@ -178,6 +194,8 @@ Studify uses the **same global teaching rules for the text model and the vision 
 - Refuse only explicit “do my graded homework/assignment” requests
 
 It also shares **one chat memory** across text and vision turns, including previous images and document text.
+
+It remembers recent questions from your **previous chats** too. A new session can pick up where you left off — memory is scoped to your account.
 
 ---
 
@@ -228,6 +246,8 @@ It also shares **one chat memory** across text and vision turns, including previ
 | **Practice** | Section A MCQs plus Section B/C written questions, checked one by one |
 | **AI practice** | Fresh 10 MCQ + 4 written sets for any group, written on demand |
 | **Studify chat** | Streaming text + vision tutoring, step-by-step method, LaTeX |
+| **Long-term memory** | Remembers recent questions from your previous chats, scoped to your account |
+| **Explanation-first maths** | Defines symbols, states rules, shows every step and why, then checks |
 | **Attachments** | Up to 4 images/PDF/DOCX per message; paste, drag-drop, camera |
 | **PDF reading** | Extracted text + rendered page images + original PDF download |
 | **DOCX reading** | Extracted text + original DOCX download |
@@ -317,6 +337,8 @@ The VPS automatically registers its current tunnel URL into D1, and the Worker u
 | **Documents** | pdf.js (PDF text + page images), Mammoth (DOCX text) |
 | **Media** | PaperBuddy VPS media store behind a stable Worker gateway |
 | **AI** | Text + vision models through an OpenAI-compatible API |
+| **Memory** | D1 recent-chat retrieval injected into the system prompt |
+| **Smooth streaming** | Cached KaTeX, requestAnimationFrame paint batching, throttled scroll |
 | **Deploy** | Wrangler + GitHub Actions |
 
 </div>
@@ -467,6 +489,7 @@ docs/                       research, prompts and README assets
 - Admin key stored only as a SHA-256 hash
 - AI keys live in Worker secrets, never in client code
 - Share tokens are unguessable and read-only
+- Long-term memory is scoped to the signed-in user and never crosses accounts
 - Deleting a chat removes its messages, image-library rows and share link
 - Uploaded media is served through the Worker’s stable media gateway
 
@@ -508,6 +531,9 @@ docs/                       research, prompts and README assets
 - [x] Per-chat and all-chat image library
 - [x] Public read-only chat sharing
 - [x] Stable VPS media bridge with automatic registration
+- [x] Persistent cross-chat memory
+- [x] Explanation-first mathematics
+- [x] Smoother streaming (cached KaTeX + batched paints)
 - [ ] Sindh Board (BIEK) content
 - [ ] Handwritten Urdu OCR
 - [ ] Offline PWA mode
@@ -521,6 +547,8 @@ docs/                       research, prompts and README assets
 - **Ideas borrowed from** React Bits (tilted card), Kokonut UI (magnet/shine buttons), Aceternity (spotlight) and Watermelon UI (layout rhythm), re-implemented for a static site.
 - **Streaming safety:** incomplete LaTeX, bold markers and code fences are hidden until they can render.
 - **Document memory:** extracted PDF/DOCX text is kept in chat history so follow-up questions still work.
+- **Smooth streaming:** KaTeX results are cached, paints are batched with `requestAnimationFrame`, and scrolling is throttled to one update per paint.
+- **Persistent memory:** recent messages from the user's other chats are injected into the system prompt; the current chat stays in normal history.
 
 ---
 

@@ -101,8 +101,8 @@
 
     <g class="float-4" filter="url(#shadow)">
       <rect x="232" y="254" width="176" height="58" rx="18" fill="#122f52" stroke="#2b4d73"/>
-      <text x="254" y="278" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">Share the chat</text>
-      <text x="254" y="296" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" fill="#a9c1da">read-only public link</text>
+      <text x="254" y="278" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">Remembers you</text>
+      <text x="254" y="296" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" fill="#a9c1da">previous chats + docs</text>
     </g>
   </g>
 </svg>
