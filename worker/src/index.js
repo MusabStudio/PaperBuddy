@@ -82,9 +82,16 @@ async function imageDataUrl(env, mediaId) {
   if (!res) return "";
   try {
     const bytes = new Uint8Array(await res.arrayBuffer());
+    if (!bytes.length || bytes.length > 6 * 1024 * 1024) return "";
     let bin = "";
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    const mime = mediaId.endsWith(".png") ? "image/png" : mediaId.endsWith(".webp") ? "image/webp" : "image/jpeg";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    const headerType = String(res.headers.get("content-type") || "").split(";")[0];
+    const mime = headerType.startsWith("image/")
+      ? headerType
+      : mediaId.endsWith(".png") ? "image/png" : mediaId.endsWith(".webp") ? "image/webp" : "image/jpeg";
     return "data:" + mime + ";base64," + btoa(bin);
   } catch {
     return "";
@@ -2136,7 +2143,7 @@ export default {
 
     // Force a fresh shell for the chat after a deploy. Installed PWAs can
     // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
-    const shellVersion = "20261208f";
+    const shellVersion = "20261208g";
     if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
       const target = new URL(url);
       target.searchParams.set("v", shellVersion);

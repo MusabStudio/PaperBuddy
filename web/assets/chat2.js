@@ -185,16 +185,16 @@
       <div class="c2-flip" id="greetingFlip" role="button" tabindex="0" aria-label="Flip greeting">
         <div class="c2-flip-inner">
           <div class="c2-flip-face c2-flip-front">
-            <p class="c2-greeting-kicker">Studify &middot; un lugar tranquilo para pensar</p>
-            <h2 lang="es">${escHTML(g.es)}</h2>
-            <p class="c2-greeting-es">${escHTML(g.subEs)}</p>
-            <p class="c2-flip-hint">Toca para leer en ingl&eacute;s</p>
-          </div>
-          <div class="c2-flip-face c2-flip-back">
             <p class="c2-greeting-kicker">Studify &middot; a quiet place to think</p>
             <h2 lang="en">${escHTML(g.en)}</h2>
             <p class="c2-greeting-es">${escHTML(g.subEn)}</p>
-            <p class="c2-flip-hint">Tap to flip back</p>
+            <p class="c2-flip-hint">Tap for Spanish</p>
+          </div>
+          <div class="c2-flip-face c2-flip-back">
+            <p class="c2-greeting-kicker">Studify &middot; un lugar tranquilo para pensar</p>
+            <h2 lang="es">${escHTML(g.es)}</h2>
+            <p class="c2-greeting-es">${escHTML(g.subEs)}</p>
+            <p class="c2-flip-hint">Toca para volver</p>
           </div>
         </div>
       </div>
@@ -1105,22 +1105,43 @@
     return "";
   }
 
-  async function shrinkImage(file) {
+  async function loadImageSource(file) {
+    if (window.createImageBitmap) {
+      try { return await createImageBitmap(file); } catch {}
+    }
+    const url = URL.createObjectURL(file);
     try {
-      const bitmap = await createImageBitmap(file);
-      const max = 2000;
-      const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+      const img = new Image();
+      img.decoding = "async";
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = url;
+      });
+      return img;
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+  }
+
+  async function shrinkImage(file, max = 2000, quality = 0.84) {
+    try {
+      const source = await loadImageSource(file);
+      const width = source.width || source.naturalWidth || 0;
+      const height = source.height || source.naturalHeight || 0;
+      if (!width || !height) return null;
+      const scale = Math.min(1, max / Math.max(width, height));
       const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.filter = "contrast(1.05) brightness(1.03)";
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
       ctx.filter = "none";
-      bitmap.close?.();
-      return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
+      source.close?.();
+      return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
     } catch {
       return null;
     }
@@ -1162,7 +1183,7 @@
     return String(result.value || "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 120000);
   }
 
-  function uploadBlob(blob, ext, name, onProgress) {
+  function uploadOnce(blob, ext, name, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("POST", "/api/upload");
@@ -1178,7 +1199,7 @@
         if ($("attach")) $("attach").disabled = false;
         try {
           const data = JSON.parse(xhr.responseText || "{}");
-          if (xhr.status !== 200 || !data.id) return reject(new Error(data.error || "Upload failed"));
+          if (xhr.status !== 200 || !data.id) return reject(new Error((data.error || "Upload failed") + " (" + xhr.status + ")"));
           if (onProgress) onProgress(100);
           resolve(data);
         } catch (err) { reject(err); }
@@ -1192,11 +1213,26 @@
     });
   }
 
-  async function addAttachment(file) {
+  async function uploadBlob(blob, ext, name, onProgress) {
+    try {
+      return await uploadOnce(blob, ext, name, onProgress);
+    } catch (err) {
+      if (/Network error|Upload failed \((5\d\d|0)\)|\b50[0-9]\b/i.test(String(err && err.message || ""))) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        return uploadOnce(blob, ext, name, onProgress);
+      }
+      throw err;
+    }
+  }
+
+  async function addAttachment(file, opts = {}) {
     if (!file) return;
-    const isImage = String(file.type || "").startsWith("image/");
-    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
-    const isDocx = file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || /\.docx$/i.test(file.name || "");
+    const camera = !!opts.camera;
+    const type = String(file.type || "");
+    const fileName = String(file.name || "");
+    const isImage = camera || type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(fileName);
+    const isPdf = type === "application/pdf" || /\.pdf$/i.test(fileName);
+    const isDocx = type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || /\.docx$/i.test(fileName);
     if (!isImage && !isPdf && !isDocx) return UI.toast("Only images, PDF or DOCX are supported");
     if ((isPdf || isDocx) && file.size > 10 * 1024 * 1024) return UI.toast("Document must be under 10 MB");
     if (isImage && file.size > 20 * 1024 * 1024) return UI.toast("Image is too large");
@@ -1204,7 +1240,7 @@
     const a = {
       key: crypto.randomUUID(),
       kind: isPdf ? "pdf" : isDocx ? "docx" : "image",
-      name: file.name || (isPdf ? "document.pdf" : isDocx ? "document.docx" : "image.jpg"),
+      name: fileName || (isPdf ? "document.pdf" : isDocx ? "document.docx" : "camera.jpg"),
       size: file.size,
       previewUrl: "",
       mediaId: "",
@@ -1222,15 +1258,16 @@
       if (isImage) {
         let blob = file;
         let ext = imageExt(file);
-        if (!ext || file.size > 4.5 * 1024 * 1024) {
-          const small = await shrinkImage(file);
+        const mustShrink = !ext || camera || file.size > 1.2 * 1024 * 1024;
+        if (mustShrink) {
+          const small = await shrinkImage(file, camera ? 1800 : 2000, camera ? 0.82 : 0.84);
           if (small) {
             blob = small;
             ext = "jpg";
-            a.name = (file.name || "camera").replace(/\.[^.]+$/, "") + ".jpg";
+            a.name = (fileName || "camera").replace(/\.[^.]+$/, "") + ".jpg";
           }
         }
-        if (!ext) throw new Error("Use a JPG, PNG or WebP image");
+        if (!ext) throw new Error("Could not prepare this photo. Try again or pick it from your gallery.");
         if (blob.size > 5 * 1024 * 1024) throw new Error("Image must be under 5 MB");
         a.previewUrl = URL.createObjectURL(blob);
         a.size = blob.size;
@@ -1273,7 +1310,7 @@
     }
   }
 
-  async function addFiles(files) {
+  async function addFiles(files, opts = {}) {
     const list = Array.from(files || []).filter(Boolean);
     if (!list.length) return;
     if (addingFiles) return UI.toast("Wait for the current attachments to finish");
@@ -1283,7 +1320,7 @@
       if (!room) return UI.toast("You can attach up to 4 images or documents");
       const take = list.slice(0, room);
       if (list.length > room) UI.toast("You can attach up to 4 images or documents");
-      for (const f of take) await addAttachment(f);
+      for (const f of take) await addAttachment(f, opts);
     } finally {
       addingFiles = false;
     }
@@ -1314,7 +1351,7 @@
     $("cameraFile").addEventListener("change", (e) => {
       const files = e.target.files ? Array.from(e.target.files) : [];
       e.target.value = "";
-      addFiles(files);
+      addFiles(files, { camera: true });
     });
   }
 
