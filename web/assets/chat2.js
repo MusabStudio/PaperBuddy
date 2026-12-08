@@ -959,7 +959,7 @@
   async function shrinkImage(file) {
     try {
       const bitmap = await createImageBitmap(file);
-      const max = 1800;
+      const max = 2000;
       const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
@@ -967,7 +967,9 @@
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.filter = "contrast(1.05) brightness(1.03)";
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      ctx.filter = "none";
       bitmap.close?.();
       return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
     } catch {

@@ -127,6 +127,16 @@ function metaImages(meta) {
   return [];
 }
 
+function looksLikeVisualFollowUp(text) {
+  const t = String(text || "").trim();
+  if (!t) return false;
+  if (/^(thanks|thank you|ok|okay|great|cool|nice|yes|no|hmm+|got it|hello|hi)[.! ]*$/i.test(t)) return false;
+  if (/\b(question|q\.?|number|no\.?)\s*\d+/i.test(t)) return true;
+  if (/\b(solve|answer|explain|read|see|look|check|part|option|blank|diagram|figure|page|photo|image|picture|above|attached|this|that|it|continue|next)\b/i.test(t)) return true;
+  if (t.length <= 16) return true;
+  return false;
+}
+
 function metaDocuments(meta) {
   let m = meta;
   if (typeof m === "string") {
@@ -844,7 +854,9 @@ async function handleApi(req, env, url) {
       pages: Math.max(0, Math.min(999, Number(d && d.pages) || 0)),
       text: String(d && d.text || "").slice(0, 20000),
     })).filter((d) => d.id || d.mediaId || d.text);
-    const visionIds = [...new Set([...imageIds, ...documents.map((d) => d.mediaId).filter(Boolean)])].slice(0, 4);
+    const currentVisionIds = [...new Set([...imageIds, ...documents.map((d) => d.mediaId).filter(Boolean)])].slice(0, 4);
+    let visionIds = currentVisionIds.slice();
+    let visualFollowUp = false;
     if (rawImages.length > 4 || rawDocs.length > 4 || imageIds.length + documents.length > 4) {
       return bad("You can attach up to 4 images or documents.", 400);
     }
@@ -870,13 +882,13 @@ async function handleApi(req, env, url) {
         "DELETE FROM chat_messages WHERE id = (SELECT id FROM chat_messages WHERE chat_id = ? AND role = 'assistant' ORDER BY created_at DESC LIMIT 1)"
       ).bind(chatId).run();
     } else {
-      if (!userText.trim() && !visionIds.length && !documents.length) return bad("Message is empty.");
+      if (!userText.trim() && !currentVisionIds.length && !documents.length) return bad("Message is empty.");
       userMsgId = crypto.randomUUID();
       userMsgAt = Date.now();
       await env.DB.prepare(
         "INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)"
       ).bind(userMsgId, chatId, "user", userText, userMetaJson, userMsgAt).run();
-      for (const image of visionIds) {
+      for (const image of currentVisionIds) {
         await env.DB.prepare(
           "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at) VALUES (?,?,?,?,?,?,?)"
         ).bind(crypto.randomUUID(), chatId, user.id, image, userText.slice(0, 500), userMsgId, userMsgAt).run().catch(() => {});
@@ -914,6 +926,17 @@ async function handleApi(req, env, url) {
       student: user.name,
     };
 
+    if (!visionIds.length && looksLikeVisualFollowUp(userText)) {
+      const recent = await env.DB.prepare(
+        "SELECT media_id FROM chat_images WHERE chat_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 3"
+      ).bind(chatId, user.id).all();
+      const recentIds = (recent.results || []).map((r) => r.media_id).filter(Boolean);
+      if (recentIds.length) {
+        visionIds = recentIds.slice(0, 3);
+        visualFollowUp = true;
+      }
+    }
+
     // ---- image / PDF-page understanding (streamed when the provider supports SSE) ----
     if (visionIds.length) {
       const bases = await mediaBases(env);
@@ -950,7 +973,10 @@ async function handleApi(req, env, url) {
       const priorHistory = await chatHistory(env, chatId, { limit: 12, excludeId: userMsgId || "" });
       const system = chat2System(systemCtx);
       const ask = userText.trim() || (documents.length ? "Read the attached document and explain what it contains." : "Read the attached image and explain what it shows. If it is a question, answer it.");
-      const imageInstruction = "The student attached one or more images or PDF pages. Follow all system rules exactly. Read them carefully, help the student understand the method, work through the problem one step at a time, and do not just give the final answer. Use LaTeX for all mathematics.";
+      const followUpNote = visualFollowUp
+        ? " This is a follow-up about an image the student attached earlier in this chat. Use that image. If the student names a question number, solve that question."
+        : "";
+      const imageInstruction = "The student attached one or more images or PDF pages. Follow all system rules exactly. Read them carefully, help the student understand the method, work through the problem one step at a time, and do not just give the final answer. Use LaTeX for all mathematics. If the image or document contains several numbered questions, do not solve them all: if the student named a question, solve that one; otherwise briefly list the visible question numbers or topics and ask which one to start with. Never invent question numbers, formulas or content. If the image is unclear, say exactly what you cannot read and ask for a clearer crop." + followUpNote;
       const requestText = docContext ? ask + "\n\n" + docContext : ask;
 
       const title = chat.title === "New chat" ? shortChatTitle(userText || (documents.length ? "Document question" : "Image question")) : chat.title;
@@ -1025,7 +1051,24 @@ async function handleApi(req, env, url) {
                 }
               }
             } catch {}
-            const mid = await saveReply(full || "I could not read the attachments.");
+            if (!full) {
+              try {
+                const retry = await callVision(false);
+                if (retry && retry.ok) {
+                  const data = await retry.json();
+                  const reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
+                  if (reply.trim()) {
+                    full = reply.trim();
+                    send({ t: full });
+                  }
+                }
+              } catch {}
+            }
+            if (!full) {
+              full = "I couldn't read that attachment clearly. Please send a clearer photo or crop the question you want to solve.";
+              send({ t: full });
+            }
+            const mid = await saveReply(full);
             send({ done: true, title, id: mid });
             try { controller.close(); } catch {}
           },
@@ -1042,7 +1085,7 @@ async function handleApi(req, env, url) {
       // Some providers ignore stream:true and return one JSON object.
       try {
         const data = await up.json();
-        const reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "I could not read the attachments.";
+        const reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "I couldn't read that attachment clearly. Please send a clearer photo or crop the question you want to solve.";
         const mid = await saveReply(reply);
         return json({ reply, images: visionIds, title, id: mid });
       } catch {
