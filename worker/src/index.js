@@ -1490,6 +1490,46 @@ async function handleApi(req, env, url) {
     return json({ ok: true, pinned: !!pinned });
   }
 
+  const c2branch = path.match(/^\/chat2\/([\w-]+)\/branch$/);
+  if (c2branch && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in.", 401);
+    const source = await env.DB.prepare(
+      "SELECT id,title,mode,board,klass,subject,chapter FROM chats WHERE id = ? AND user_id = ?"
+    ).bind(c2branch[1], user.id).first();
+    if (!source) return bad("Chat not found", 404);
+
+    const newId = crypto.randomUUID();
+    const now = Date.now();
+    const title = ("Branch \u00b7 " + String(source.title || "New chat")).slice(0, 60);
+    await env.DB.prepare(
+      "INSERT INTO chats (id,user_id,title,mode,board,klass,subject,chapter,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+    ).bind(newId, user.id, title, source.mode || "general", source.board || "", source.klass || "", source.subject || "", source.chapter || "", now, now).run();
+
+    const sourceMessages = await env.DB.prepare(
+      "SELECT id, role, content, meta, created_at FROM chat_messages WHERE chat_id = ? ORDER BY created_at ASC LIMIT 400"
+    ).bind(source.id).all();
+    const idMap = new Map();
+    for (const m of sourceMessages.results || []) {
+      const mid = crypto.randomUUID();
+      idMap.set(m.id, mid);
+      await env.DB.prepare(
+        "INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)"
+      ).bind(mid, newId, m.role, m.content, m.meta || null, m.created_at || now).run();
+    }
+
+    const sourceMedia = await env.DB.prepare(
+      "SELECT media_id,prompt,message_id,created_at,kind,file_id,name,pages FROM chat_images WHERE chat_id = ? AND user_id = ? ORDER BY created_at ASC LIMIT 400"
+    ).bind(source.id, user.id).all();
+    for (const im of sourceMedia.results || []) {
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO chat_images (id,chat_id,user_id,media_id,prompt,message_id,created_at,kind,file_id,name,pages) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+      ).bind(crypto.randomUUID(), newId, user.id, im.media_id || "", im.prompt || "", idMap.get(im.message_id) || "", im.created_at || now, im.kind || "image", im.file_id || "", im.name || "", im.pages || 0).run();
+    }
+
+    return json({ ok: true, id: newId, title });
+  }
+
   if (path === "/search" && method === "GET") {
     const user = await currentUser(req, env);
     if (!user) return json({ chats: [] });
@@ -2157,7 +2197,7 @@ export default {
 
     // Force a fresh shell for the chat after a deploy. Installed PWAs can
     // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
-    const shellVersion = "20261208j";
+    const shellVersion = "20261208k";
     if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
       const target = new URL(url);
       target.searchParams.set("v", shellVersion);

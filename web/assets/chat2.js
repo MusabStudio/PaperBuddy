@@ -781,6 +781,86 @@
     row.appendChild(bar);
   }
 
+  function removeChatEnd() {
+    msgs.querySelectorAll(".c2-end-actions").forEach((n) => n.remove());
+  }
+
+  function lastChatMessageRow() {
+    const rows = [...msgs.querySelectorAll(".msg-row")];
+    const last = rows[rows.length - 1];
+    return last && last.classList.contains("bot") ? last : null;
+  }
+
+  async function retryLastAnswer() {
+    if (streaming) return;
+    if (!chatId) return UI.toast("Start a chat first");
+    const last = lastChatMessageRow();
+    if (!last) return UI.toast("Nothing to retry");
+    last.remove();
+    removeChatEnd();
+    scroll(true);
+    await send("", "", true);
+  }
+
+  async function branchChat() {
+    if (!chatId) return UI.toast("Start a chat first");
+    try {
+      const data = await UI.api("/chat2/" + chatId + "/branch", { method: "POST" });
+      UI.toast("Branched to a new chat");
+      await openChat(data.id);
+    } catch (e) {
+      UI.toast(e && e.message ? e.message : "Could not branch this chat");
+    }
+  }
+
+  function renderChatEnd() {
+    removeChatEnd();
+    if (streaming || !chatId) return;
+    const last = lastChatMessageRow();
+    if (!last) return;
+    const bar = document.createElement("div");
+    bar.className = "c2-end-actions";
+    bar.innerHTML = `
+      <button type="button" class="c2-end-btn" data-end="share" title="Share this chat">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+        <span>Share</span>
+      </button>
+      <div class="c2-end-more-wrap">
+        <button type="button" class="c2-end-btn c2-end-dots" data-end="more" title="More chat actions" aria-haspopup="menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="none" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+        </button>
+        <div class="c2-end-menu" role="menu" hidden>
+          <button type="button" data-end="retry" role="menuitem">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+            <span><strong>Retry answer</strong><small>Ask the model to answer again</small></span>
+          </button>
+          <button type="button" data-end="branch" role="menuitem">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M6 7.2v9.6"/><path d="M6 12h9.8"/></svg>
+            <span><strong>Branch to new chat</strong><small>Continue without changing this one</small></span>
+          </button>
+        </div>
+      </div>`;
+    const share = bar.querySelector('[data-end="share"]');
+    const dots = bar.querySelector('[data-end="more"]');
+    const menu = bar.querySelector(".c2-end-menu");
+    share.onclick = () => shareCurrent();
+    dots.onclick = (e) => {
+      e.stopPropagation();
+      menu.hidden = !menu.hidden;
+      dots.setAttribute("aria-expanded", String(!menu.hidden));
+    };
+    bar.querySelector('[data-end="retry"]').onclick = () => {
+      menu.hidden = true;
+      retryLastAnswer();
+    };
+    bar.querySelector('[data-end="branch"]').onclick = () => {
+      menu.hidden = true;
+      branchChat();
+    };
+    msgs.appendChild(bar);
+    scroll();
+  }
+
   function metaOf(m) {
     if (!m) return {};
     if (typeof m === "object") return m;
@@ -801,6 +881,7 @@
 
   function addMessage(role, text, meta) {
     $("empty")?.remove();
+    removeChatEnd();
     const row = document.createElement("div");
     row.className = "msg-row " + (role === "user" ? "user" : "bot");
     const bubble = document.createElement("div");
@@ -1023,6 +1104,7 @@
       if (!(data.messages || []).length) msgs.innerHTML = '<div class="c2-empty"><h2>Studify</h2><p class="section-sub">Ask anything — or start with:</p></div>';
       loadList($("search").value.trim());
       loadImages();
+      renderChatEnd();
       closeDrawer();
       scroll(true);
     } catch (e) { UI.toast(e.message || "Could not open chat"); }
@@ -1565,6 +1647,7 @@
   async function send(text, action, regenerate) {
     if (streaming) return;
     stopStreamPaint();
+    removeChatEnd();
     const content = (text || "").trim();
     if (uploading || pendingAttachments.some((a) => a.status !== "ready")) {
       return UI.toast("Wait for the attachments to finish");
@@ -1723,6 +1806,7 @@
           addMessage("assistant", "No answer came back. Try again.");
         }
       }
+      renderChatEnd();
     }
   }
 
@@ -1786,6 +1870,17 @@
       if (!moreMenu.hidden && !moreMenu.contains(e.target) && e.target !== moreMenuBtn) moreMenu.hidden = true;
     });
   }
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest(".c2-end-more-wrap")) return;
+    document.querySelectorAll(".c2-end-menu").forEach((m) => { m.hidden = true; });
+    document.querySelectorAll('.c2-end-dots[aria-expanded="true"]').forEach((b) => b.setAttribute("aria-expanded", "false"));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll(".c2-end-menu").forEach((m) => { m.hidden = true; });
+    document.querySelectorAll('.c2-end-dots[aria-expanded="true"]').forEach((b) => b.setAttribute("aria-expanded", "false"));
+  });
 
   const resourcesBtn = $("resourcesBtn");
   const resourcesList = $("resourcesList");

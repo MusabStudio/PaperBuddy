@@ -1788,6 +1788,83 @@
       .c2-media-toolbar { gap: 8px; }
       .c2-media-search { flex-basis: 100%; }
     }
+    /* end-of-chat share + more actions */
+    .c2-end-actions {
+      width: min(100%, 780px);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 0 18px;
+    }
+    .c2-end-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border: 1px solid #e3eaf6;
+      border-radius: 999px;
+      background: #fff;
+      color: #41506a;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .c2-end-btn:hover { background: #f2f6fd; color: #0b2545; border-color: #cfdcf2; }
+    .c2-end-dots { padding: 7px 9px; }
+    .c2-end-more-wrap { position: relative; }
+    .c2-end-menu {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 8px);
+      width: 232px;
+      padding: 6px;
+      border-radius: 14px;
+      background: #fff;
+      border: 1px solid var(--line);
+      box-shadow: 0 16px 38px rgba(11,37,69,.2);
+      z-index: 70;
+    }
+    .c2-end-menu[hidden] { display: none; }
+    .c2-end-menu button {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      width: 100%;
+      padding: 9px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .c2-end-menu button:hover { background: #f2f6fd; }
+    .c2-end-menu svg { flex: 0 0 auto; margin-top: 2px; color: #1d4f8c; }
+    .c2-end-menu strong { display: block; font-size: 12.5px; color: var(--navy); }
+    .c2-end-menu small { display: block; font-size: 10.5px; color: var(--muted); line-height: 1.35; }
+    [data-theme="dark"] .c2-end-btn { background: #152238; border-color: #2a3d5c; color: #cfe0ff; }
+    [data-theme="dark"] .c2-end-btn:hover { background: #1d3355; color: #fff; }
+    [data-theme="dark"] .c2-end-menu { background: #152238; border-color: #2a3d5c; box-shadow: 0 16px 38px rgba(0,0,0,.45); }
+    [data-theme="dark"] .c2-end-menu button:hover { background: #1d3355; }
+    [data-theme="dark"] .c2-end-menu svg { color: #cfe0ff; }
+    [data-theme="dark"] .c2-end-menu strong { color: #e9f0fb; }
+    body.chat-page .c2-main.has-chat-bg .c2-end-btn {
+      background: rgba(255,255,255,.8);
+      border-color: rgba(255,255,255,.65);
+      box-shadow: 0 8px 20px rgba(11,37,69,.12);
+      backdrop-filter: blur(12px);
+    }
+    [data-theme="dark"] body.chat-page .c2-main.has-chat-bg .c2-end-btn {
+      background: rgba(21,34,56,.82);
+      border-color: rgba(255,255,255,.12);
+    }
+    @media (max-width: 560px) {
+      .c2-end-actions { padding-bottom: 14px; }
+      .c2-end-menu { width: 214px; }
+    }
 </style>
 </head>
 <body class="chat-page">
@@ -2033,7 +2110,7 @@
   </div>
 
   <script src="assets/library.js"></script>
-  <script src="assets/site.js?v=20261208j"></script>
+  <script src="assets/site.js?v=20261208k"></script>
   <script src="assets/glass.js"></script>
   <script src="assets/widget.js"></script>
   <script src="assets/premium.js"></script>
@@ -2045,6 +2122,6 @@
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="assets/chat2.js?v=20261208j"></script>
+  <script src="assets/chat2.js?v=20261208k"></script>
 </body>
 </html>
