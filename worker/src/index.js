@@ -91,6 +91,39 @@ async function imageDataUrl(env, mediaId) {
   }
 }
 
+async function readUpstream(upstream, onDelta) {
+  let full = "";
+  let finish = "";
+  let buf = "";
+  if (!upstream || !upstream.body) return { full, finish: "error" };
+  const reader = upstream.body.getReader();
+  const decoder = new TextDecoder();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, idx).trim();
+        buf = buf.slice(idx + 1);
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try {
+          const j = JSON.parse(payload);
+          if (j.error) return { full, finish: "error" };
+          const choice = j.choices && j.choices[0];
+          const d = choice && choice.delta && choice.delta.content;
+          if (d) { full += d; onDelta(d); }
+          if (choice && choice.finish_reason) finish = choice.finish_reason;
+        } catch {}
+      }
+    }
+  } catch {}
+  return { full, finish };
+}
+
 async function loadUserMemory(env, userId, currentChatId, limit = 14) {
   try {
     const lim = Math.max(1, Math.min(30, Number(limit) || 14));
@@ -997,7 +1030,7 @@ async function handleApi(req, env, url) {
           ...imageParts,
         ] },
       ];
-      const callVision = (stream) => fetch(`${base}/chat/completions`, {
+      const callVision = (stream, messages = visionMessages) => fetch(`${base}/chat/completions`, {
         method: "POST",
         headers: {
           authorization: `Bearer ${apiKey}`,
@@ -1006,10 +1039,10 @@ async function handleApi(req, env, url) {
         },
         body: JSON.stringify({
           model: visionModel,
-          max_tokens: 2400,
+          max_tokens: 4096,
           temperature: 0.2,
           stream,
-          messages: visionMessages,
+          messages,
         }),
       }).catch(() => null);
 
@@ -1027,30 +1060,23 @@ async function handleApi(req, env, url) {
             const send = (obj) => {
               try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`)); } catch {}
             };
-            const reader = up.body.getReader();
-            const decoder = new TextDecoder();
-            let buf = "";
             let full = "";
-            try {
-              while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                buf += decoder.decode(value, { stream: true });
-                let idx;
-                while ((idx = buf.indexOf("\n")) >= 0) {
-                  const line = buf.slice(0, idx).trim();
-                  buf = buf.slice(idx + 1);
-                  if (!line.startsWith("data:")) continue;
-                  const payload = line.slice(5).trim();
-                  if (!payload || payload === "[DONE]") continue;
-                  try {
-                    const j = JSON.parse(payload);
-                    const d = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
-                    if (d) { full += d; send({ t: d }); }
-                  } catch {}
-                }
-              }
-            } catch {}
+            let finish = "";
+            let current = up;
+            let rounds = 0;
+            while (current && current.ok && current.body) {
+              const result = await readUpstream(current, (d) => { full += d; send({ t: d }); });
+              finish = result.finish;
+              if (finish !== "length" || rounds >= 2) break;
+              rounds++;
+              const contMessages = [
+                ...visionMessages,
+                { role: "assistant", content: full },
+                { role: "user", content: "Continue exactly from where you stopped. Do not repeat any text. Start with the next token." },
+              ];
+              current = await callVision(true, contMessages);
+            }
+
             if (!full) {
               try {
                 const retry = await callVision(false);
@@ -1068,8 +1094,13 @@ async function handleApi(req, env, url) {
               full = "I couldn't read that attachment clearly. Please send a clearer photo or crop the question you want to solve.";
               send({ t: full });
             }
+            if (finish === "length") {
+              const notice = '\n\n[Answer limit reached. Ask "continue" for the rest.]';
+              full += notice;
+              send({ t: notice });
+            }
             const mid = await saveReply(full);
-            send({ done: true, title, id: mid });
+            send({ done: true, title, id: mid, cut: finish === "length" });
             try { controller.close(); } catch {}
           },
         });
@@ -1113,7 +1144,7 @@ async function handleApi(req, env, url) {
         model,
         messages: [{ role: "system", content: system }, ...prior],
         temperature: chat.mode === "general" ? 0.6 : 0.4,
-        max_tokens: 2400,
+        max_tokens: 4096,
         stream: true,
       }),
     }).catch(() => null);
@@ -1121,7 +1152,7 @@ async function handleApi(req, env, url) {
     // fallback: no streaming
     if (!upstream || !upstream.ok || !upstream.body) {
       try {
-        const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: 2400, temperature: 0.4 });
+        const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: 4096, temperature: 0.4 });
         const id = crypto.randomUUID();
         const title = chat.title === "New chat" ? shortChatTitle(userText) : chat.title;
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
@@ -1134,42 +1165,69 @@ async function handleApi(req, env, url) {
       }
     }
 
-    let full = "";
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
         const send = (obj) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
-        const reader = upstream.body.getReader();
-        const decoder = new TextDecoder();
-        let buf = "";
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buf += decoder.decode(value, { stream: true });
-            let idx;
-            while ((idx = buf.indexOf("\n")) >= 0) {
-              const line = buf.slice(0, idx).trim();
-              buf = buf.slice(idx + 1);
-              if (!line.startsWith("data:")) continue;
-              const payload = line.slice(5).trim();
-              if (!payload || payload === "[DONE]") continue;
-              try {
-                const j = JSON.parse(payload);
-                const d = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
-                if (d) { full += d; send({ t: d }); }
-              } catch {}
+        const chatMessages = [{ role: "system", content: system }, ...prior];
+        let full = "";
+        let finish = "";
+        let current = upstream;
+        let rounds = 0;
+
+        while (current && current.ok && current.body) {
+          const result = await readUpstream(current, (d) => { full += d; send({ t: d }); });
+          finish = result.finish;
+          if (finish !== "length" || rounds >= 2) break;
+          rounds++;
+          const contMessages = [
+            ...chatMessages,
+            { role: "assistant", content: full },
+            { role: "user", content: "Continue exactly from where you stopped. Do not repeat any text. Start with the next token." },
+          ];
+          current = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${apiKey}`,
+              "content-type": "application/json",
+              "x-opencode-session": crypto.randomUUID(),
+            },
+            body: JSON.stringify({
+              model,
+              messages: contMessages,
+              temperature: chat.mode === "general" ? 0.6 : 0.4,
+              max_tokens: 4096,
+              stream: true,
+            }),
+          }).catch(() => null);
+        }
+
+        if (!full) {
+          try {
+            const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: 4096, temperature: 0.4 });
+            if (out && out.trim()) {
+              full = out.trim();
+              send({ t: full });
             }
-          }
-        } catch (e) {}
+          } catch {}
+        }
+        if (!full) {
+          full = "I couldn't finish that answer. Please try again, or ask a smaller part of the question.";
+          send({ t: full });
+        }
+        if (finish === "length") {
+          const notice = '\n\n[Answer limit reached. Ask "continue" for the rest.]';
+          full += notice;
+          send({ t: notice });
+        }
 
         const title = chat.title === "New chat" ? shortChatTitle(userText) : chat.title;
         const mid = crypto.randomUUID();
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
-          .bind(mid, chatId, "assistant", full || "(no answer)", null, Date.now()).run();
+          .bind(mid, chatId, "assistant", full, null, Date.now()).run();
         await env.DB.prepare("UPDATE chats SET updated_at = ?, title = ? WHERE id = ?")
           .bind(Date.now(), title, chatId).run();
-        send({ done: true, title, id: mid });
+        send({ done: true, title, id: mid, cut: finish === "length" });
         controller.close();
       },
     });
@@ -1500,7 +1558,7 @@ async function handleApi(req, env, url) {
       const out = await callAI(env, [
         { role: "system", content: system },
         { role: "user", content: `Generate the set now for ${subject}.` },
-      ], { maxTokens: 6000, temperature: 0.65 });
+      ], { maxTokens: 4096, temperature: 0.65 });
       const parsed = extractJSON(out);
       if (!parsed || !Array.isArray(parsed.mcq) || !Array.isArray(parsed.short)) throw new Error("bad_set");
       const mcq = parsed.mcq.slice(0, 12).filter((x) => x && x.q && Array.isArray(x.o) && x.o.length >= 2);

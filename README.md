@@ -248,6 +248,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Practice** | Section A MCQs plus Section B/C written questions, checked one by one |
 | **AI practice** | Fresh 10 MCQ + 4 written sets for any group, written on demand |
 | **Studify chat** | Streaming text + vision tutoring, step-by-step method, LaTeX |
+| **Long answers** | Automatic continuation when a response reaches the completion limit |
 | **Long-term memory** | Remembers recent questions from your previous chats, scoped to your account |
 | **Multi-question pages** | Lists visible question numbers and asks which one to start with; follow-ups keep the image |
 | **Explanation-first maths** | Defines symbols, states rules, shows every step and why, then checks |
@@ -540,6 +541,7 @@ docs/                       research, prompts and README assets
 - [x] Visual follow-up memory
 - [x] Smoother streaming (cached KaTeX + batched paints)
 - [x] Smart auto-scroll that respects user scrolling
+- [x] Automatic continuation for long answers
 - [ ] Sindh Board (BIEK) content
 - [ ] Handwritten Urdu OCR
 - [ ] Offline PWA mode
@@ -554,6 +556,7 @@ docs/                       research, prompts and README assets
 - **Streaming safety:** incomplete LaTeX, bold markers and code fences are hidden until they can render.
 - **Document memory:** extracted PDF/DOCX text is kept in chat history so follow-up questions still work.
 - **Smooth streaming:** KaTeX results are cached, paints are batched with `requestAnimationFrame`, and scrolling is throttled to one update per paint.
+- **Long answers:** if a completion reaches its output limit, Studify automatically asks the model to continue and appends the continuation to the same streamed answer.
 - **Persistent memory:** recent messages from the user's other chats are injected into the system prompt; the current chat stays in normal history.
 - **Visual follow-ups:** a text follow-up in an image chat reuses the latest image(s) in the vision request, so “solve question 7” still sees the page.
 - **Multi-question pages:** the model lists visible question numbers and asks which one to start with; it does not attempt every question or invent numbers.
