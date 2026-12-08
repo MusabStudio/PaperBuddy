@@ -250,10 +250,14 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Studify front door** | The home page is a chat composer; the library and practice are one click away |
 | **Installable app** | Add Studify to the phone home screen; it opens standalone like an app |
 | **Exclusive decoration** | Ring of Roses Blue, unlocked for one account, with a gold-rose glow and Featured badge |
+| **Profile banner** | 83 banners shown on your profile and behind your name in chat |
+| **Chat background** | 23 chat backgrounds with a readability overlay |
+| **Appearance settings** | Tabbed settings for avatar, frame, banner and chat background |
+| **Owner console** | Session-gated control room with users, looks, chats, stats and the exclusive decoration |
+| **Admin console** | Private key login with avatars, banners, chats, messages and CSV export |
 | **Curriculum aware** | General by default, or ZUEB, BIEK, CBSE, IGCSE, IB, AP |
 | **Studify chat** | Streaming text + vision tutoring, step-by-step method, LaTeX |
 | **Think mode** | One-tap deeper answer: every symbol defined, every step explained, then checked |
-| **Focus mode** | Hides the site header and expands chat to the full viewport; Esc exits |
 | **Long answers** | Automatic continuation when a response reaches the completion limit |
 | **Long-term memory** | Remembers recent questions from your previous chats, scoped to your account |
 | **Multi-question pages** | Lists visible question numbers and asks which one to start with; follow-ups keep the image |
@@ -267,7 +271,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Flashcards** | 12 cards per subject, flip and shuffle |
 | **Badges** | 14 badges tied to real progress |
 | **Accounts** | Per-user profiles, avatars, animated frames, saved attempts, best scores |
-| **Customization** | 40 avatars, 40 animated frames, custom image upload (max 5 MB) |
+| **Customization** | 40 avatars, 40 animated frames, 83 banners, 23 chat backgrounds, custom image upload (max 5 MB) |
 
 **Boards:** ZUEB (Ziauddin) live; Sindh Board Karachi (BIEK) being added. The board layer is data-driven, so a new board is one object in `web/assets/boards.js`.
 
@@ -342,8 +346,6 @@ Studify has two answer budgets, chosen by the **Think** button beside the compos
 - Think mode is for learning a topic properly and may run to several screens.
 - The choice is remembered in `localStorage` (`pb_think_mode`) and sent as `think` with each message, so the Worker and the prompt agree.
 - If a normal answer reaches its budget, the reply ends with a prompt to turn on Think instead of stopping mid-sentence.
-
-**Focus mode** (the button next to the 3-dots menu) hides only the global top bar and stretches the chat to `100dvh`, leaving the chat bar and the Focus button visible so it can be switched off. It is remembered in `pb_focus_mode`, and `Esc` exits.
 
 The sidebar chat list scrolls independently: rows keep their full height, the list uses `grid-auto-rows: max-content`, and the sidebar itself does not grow with the number of chats.
 
@@ -520,6 +522,8 @@ web/
     premium.css             global UI + profiles + frames
     avatars/                40 avatars
     decorations/            40 animated frames
+    banners/                83 profile banners
+    backgrounds/            23 chat backgrounds + thumbnails
 ops/paperbuddyvps/          VPS media bridge + tunnel registration
 docs/                       research, prompts and README assets
 ```
@@ -588,8 +592,10 @@ docs/                       research, prompts and README assets
 - [x] Curriculum selector (General, ZUEB, BIEK, CBSE, IGCSE, IB, AP)
 - [x] Installable home-screen app with a custom install prompt
 - [x] Account-exclusive featured avatar decoration
+- [x] Banners, chat backgrounds and tabbed appearance settings
+- [x] Custom dropdowns instead of native option lists
+- [x] Owner console and richer admin console
 - [x] Fast normal answers and one-tap Think mode
-- [x] Focus mode that hides the header and expands chat
 - [x] Scrollable sidebar chat list
 - [ ] Sindh Board (BIEK) content
 - [ ] Handwritten Urdu OCR
@@ -613,10 +619,13 @@ docs/                       research, prompts and README assets
 - **Front door:** the home page is a Studify composer, not a paper catalogue. The question is handed to chat through a short-lived pending-ask record, so the student lands in the conversation they meant to start.
 - **Curriculum aware, not locked:** each message carries a `curriculum` value. General mode uses international terminology; a board selection injects that board into the system prompt and keeps the paper library one click away.
 - **Installable:** a small service worker makes the site installable. On Android the browser's native install prompt is captured and shown as a branded banner; on iPhone the same button opens Share -> Add to Home Screen steps. The prompt is shown once per session and can be dismissed for 14 days.
-- **Exclusive cosmetics:** one allowlisted account id can select `frame-featured-ayesha`, a separate Ring of Roses Blue frame with a gold-rose glow and a Featured badge. The server rejects the id for every other account, and the general copy of the same rose ring is hidden from the picker so the decoration stays exclusive.
+- **Exclusive cosmetics:** one account flagged `featured` in D1 can select `frame-featured-ayesha`, a separate Ring of Roses Blue frame with a gold-rose glow and a Featured badge. The server rejects it for every other account, and the general copy of the same rose ring is hidden from the picker. The owner console can grant or remove it.
+- **Appearance settings:** avatar, frame, banner and chat background live on the `users` row (`avatar`, `frame`, `banner`, `chat_bg`, `featured`). The account page uses four tabs: Avatar, Frames, Banner and Chat background.
+- **Custom dropdowns:** a small listbox component replaces native `<select>` option lists, so the curriculum menu matches the site in light and dark mode on desktop and mobile.
+- **Owner console:** `/owner` is session-gated by the owner account id. It shows users, chosen looks, chat counts, recent chats and a one-click rose grant/remove action. The separate `/admin` panel keeps a private key stored as a Worker secret.
+- **Media collections:** banners, backgrounds and thumbnails are stored locally under `web/assets/banners` and `web/assets/backgrounds` with JSON manifests. The server validates the filename before saving it to a profile.
 - **Mobile menu:** the chat bar allows its dropdown to escape the bar instead of clipping it, so the 3-dots menu is usable on narrow screens.
 - **Two answer budgets:** normal mode uses a 1,800-token budget with no continuation; Think mode uses 4,096 tokens plus up to two continuation rounds. The same `think` flag drives the prompt and the token budget.
-- **Focus layout:** `body.focus-mode` hides `.topbar`, sets `--topbar-h: 0px`, and gives the chat `100dvh`; the composer and Focus button stay reachable.
 - **Sidebar scrolling:** the chat list is a flex child with `min-height: 0`, `overflow-y: auto`, and content-sized grid rows, so long histories scroll instead of clipping each row.
 
 ---
@@ -636,7 +645,7 @@ python scripts/build_gallery.py
 
 - Built by **Musab** for Pakistani HSSC students
 - Avatar artwork: DiceBear Avataaars by Pablo Stanley
-- Animated decorations: `iiiidev/discord-avatar-decorations`
+- Animated decorations, banners and chat backgrounds: `iiiidev/discord-avatar-decorations`
 - Math rendering: KaTeX + mhchem
 - PDF parsing: pdf.js
 - DOCX parsing: Mammoth
