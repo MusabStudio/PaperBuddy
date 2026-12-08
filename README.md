@@ -271,6 +271,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Pinned chats** | Pin a chat to keep it above the rest; pinned chats sort first |
 | **Floating composer** | The chosen chat background fills the whole pane; the composer and top bar stay translucent over it |
 | **Chat end actions** | Share the finished chat, retry the last answer, or branch the conversation into a new chat session |
+| **Voice mode** | Talk to Studify hands-free; spoken replies and an optional grammar coach. Uses free browser speech with a free Cloudflare Whisper fallback |
 | **AI chat titles** | The model writes a short title from the conversation instead of using the first few words |
 | **First-chat greeting** | Starter suggestions on the first chat, then a deeper bilingual greeting card that starts in English and flips to Spanish |
 | **Chat sharing** | Public read-only link, copy/open/disable |
@@ -468,6 +469,8 @@ Pushing to `main` runs `.github/workflows/deploy.yml`. Add these repository secr
 | `MEDIA_URL` | optional fallback media URL |
 | `MEDIA_TOKEN` | VPS upload token |
 
+The Worker also needs the Workers AI binding (`"ai": { "binding": "AI" }` in `wrangler.jsonc`) for the free voice transcription fallback.
+
 ### PaperBuddy VPS media bridge
 
 The unit files and registration script live in [`ops/paperbuddyvps/`](ops/paperbuddyvps/).
@@ -500,6 +503,7 @@ The bridge supports images and document uploads (PDF, DOCX, XLSX/XLS/CSV, TXT, M
 | `POST` | `/api/chat2/:id/message` | Streaming chat (SSE) |
 | `POST` | `/api/chat2/:id/pin` | Pin or unpin a chat |
 | `POST` | `/api/chat2/:id/branch` | Copy a chat into a new branch session |
+| `POST` | `/api/voice/transcribe` | Free speech-to-text fallback through Cloudflare Workers AI |
 | `GET` | `/api/chat2/:id/images` | Media in one chat |
 | `GET` | `/api/images` | Every image and document across chats |
 | `POST` | `/api/chat2/:id/share` | Create a public share link |
@@ -592,6 +596,8 @@ docs/                       research, prompts and README assets
 - [x] Searchable media sheet with scope tabs and type filters
 - [x] Floating composer over the chat background
 - [x] End-of-chat Share, Retry answer and Branch to new chat
+- [x] Voice mode with spoken replies and grammar coaching
+- [x] Free transcription fallback for browsers without native speech recognition
 - [x] Public read-only chat sharing
 - [x] Stable VPS media bridge with automatic registration
 - [x] Separate VPS folders for images, PDFs and documents
@@ -635,6 +641,7 @@ docs/                       research, prompts and README assets
 - **VPS folders:** new files go to `images/`, `pdf/` and `docs/` (all document formats); older files in the root are still served.
 - **AI titles:** a small model call writes a 3-6 word title for a new chat; the first-4-words fallback is only used if that call fails.
 - **Greeting:** the first chat shows starter suggestions; later new chats show one of 20 deeper time-aware sentences with the student's name. The card starts in English and flips to the Spanish version on click, with a paired subtitle.
+- **Voice mode:** the mic beside Send opens a full-screen voice room. Browser speech recognition handles live speech; when it is unavailable, MediaRecorder records the clip and `/api/voice/transcribe` transcribes it with Cloudflare Workers AI Whisper. Spoken replies use the device's built-in speech synthesis, so no ElevenLabs or other paid voice API is required. A grammar coach can correct spoken mistakes while the student talks.
 - **Branching:** `POST /api/chat2/:id/branch` copies the chat title, curriculum fields, messages and media rows into a new chat titled `Branch · ...`. The original chat is untouched, so a student can explore a side question without losing the main thread.
 - **Retry:** the end-of-chat menu calls the normal streaming endpoint with `regenerate: true`; the last answer is removed from the chat and replaced by a fresh response.
 - **Pinning:** `chats.pinned` is returned by the list and search APIs; both queries order by `pinned DESC, updated_at DESC`. The sidebar pin control calls `POST /api/chat2/:id/pin` and keeps the pin visible on the row.
