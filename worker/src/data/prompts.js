@@ -139,6 +139,8 @@ Multiple questions:
 
 Accuracy:
 - If an attachment is blurred, cropped or unreadable, say exactly what you cannot read and ask for a clearer crop. Do not guess.
+- Do not silently repair or rewrite a formula from memory. If a symbol, sign, power or square root is unclear, mark it as unclear or ask for a closer crop.
+- When listing questions from an image, quote only what is clearly visible. Do not infer missing symbols.
 - If you are unsure, say so. Never fill gaps with invented facts.
 
 ${action && actions[action] ? "\nFocus: " + actions[action] : ""}

@@ -168,7 +168,7 @@ Studify remembers what you asked in previous chats. A new session can recall you
 
 ### 📐 Maths that explains everything
 
-Every symbol is defined, every rule is stated, every algebraic step is shown, and every step gets a reason. The final answer always comes with a quick check.
+Every symbol is defined, every rule is stated, every algebraic step is shown, and every step gets a reason. The final answer always comes with a quick check. If a symbol in an image is unclear, Studify flags it instead of silently repairing it.
 
 </td>
 </tr>
