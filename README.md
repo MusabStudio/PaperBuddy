@@ -248,6 +248,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Practice** | Section A MCQs plus Section B/C written questions, checked one by one |
 | **AI practice** | Fresh 10 MCQ + 4 written sets for any group, written on demand |
 | **Studify front door** | The home page is a chat composer; the library and practice are one click away |
+| **Installable app** | Add Studify to the phone home screen; it opens standalone like an app |
 | **Curriculum aware** | General by default, or ZUEB, BIEK, CBSE, IGCSE, IB, AP |
 | **Studify chat** | Streaming text + vision tutoring, step-by-step method, LaTeX |
 | **Think mode** | One-tap deeper answer: every symbol defined, every step explained, then checked |
@@ -584,6 +585,7 @@ docs/                       research, prompts and README assets
 - [x] Automatic continuation for long answers
 - [x] Chat-first home page with library and practice one click away
 - [x] Curriculum selector (General, ZUEB, BIEK, CBSE, IGCSE, IB, AP)
+- [x] Installable home-screen app with a custom install prompt
 - [x] Fast normal answers and one-tap Think mode
 - [x] Focus mode that hides the header and expands chat
 - [x] Scrollable sidebar chat list
@@ -608,6 +610,8 @@ docs/                       research, prompts and README assets
 - **Smart auto-scroll:** the chat follows new tokens until you scroll up; it resumes following when you return to the bottom.
 - **Front door:** the home page is a Studify composer, not a paper catalogue. The question is handed to chat through a short-lived pending-ask record, so the student lands in the conversation they meant to start.
 - **Curriculum aware, not locked:** each message carries a `curriculum` value. General mode uses international terminology; a board selection injects that board into the system prompt and keeps the paper library one click away.
+- **Installable:** a small service worker makes the site installable. On Android the browser's native install prompt is captured and shown as a branded banner; on iPhone the same button opens Share -> Add to Home Screen steps. The prompt is shown once per session and can be dismissed for 14 days.
+- **Mobile menu:** the chat bar allows its dropdown to escape the bar instead of clipping it, so the 3-dots menu is usable on narrow screens.
 - **Two answer budgets:** normal mode uses a 1,800-token budget with no continuation; Think mode uses 4,096 tokens plus up to two continuation rounds. The same `think` flag drives the prompt and the token budget.
 - **Focus layout:** `body.focus-mode` hides `.topbar`, sets `--topbar-h: 0px`, and gives the chat `100dvh`; the composer and Focus button stay reachable.
 - **Sidebar scrolling:** the chat list is a flex child with `min-height: 0`, `overflow-y: auto`, and content-sized grid rows, so long histories scroll instead of clipping each row.
