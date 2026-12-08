@@ -271,7 +271,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Flashcards** | 12 cards per subject, flip and shuffle |
 | **Badges** | 14 badges tied to real progress |
 | **Accounts** | Per-user profiles, avatars, animated frames, saved attempts, best scores |
-| **Customization** | 40 avatars, 40 animated frames, 83 banners, 23 chat backgrounds, custom image upload (max 5 MB) |
+| **Customization** | 40 avatars, 41 animated frames, 83 banners, 23 chat backgrounds, custom image upload (max 5 MB) |
 
 **Boards:** ZUEB (Ziauddin) live; Sindh Board Karachi (BIEK) being added. The board layer is data-driven, so a new board is one object in `web/assets/boards.js`.
 
@@ -521,7 +521,7 @@ web/
     shared.js               public read-only chat page
     premium.css             global UI + profiles + frames
     avatars/                40 avatars
-    decorations/            40 animated frames
+    decorations/            41 animated frames
     banners/                83 profile banners
     backgrounds/            23 chat backgrounds + thumbnails
 ops/paperbuddyvps/          VPS media bridge + tunnel registration
