@@ -1504,18 +1504,22 @@
   background: transparent;
   border-radius: 12px;
 }
-.c2-side-banner {
-  height: 58px;
-  border-radius: 12px;
+.c2-user.has-banner {
+  background-image:
+    linear-gradient(90deg, rgba(11,37,69,.82), rgba(11,37,69,.58)),
+    var(--side-banner);
   background-size: cover;
   background-position: center;
-  background-image:
-    linear-gradient(rgba(11,37,69,.28), rgba(11,37,69,.5)),
-    var(--side-banner);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
-  flex: 0 0 auto;
+  border-radius: 12px;
+  border-color: transparent;
+  padding: 10px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.18);
 }
-.c2-side-banner[hidden] { display: none; }
+.c2-user.has-banner strong { color: #fff; }
+.c2-user.has-banner .c2-user-meta span { color: rgba(255,255,255,.78); }
+.c2-user.has-banner .c2-user-settings { color: #fff; }
+.c2-user.has-banner .c2-user-settings:hover { background: rgba(255,255,255,.16); color: #fff; }
+.c2-user.has-banner .c2-avatar { box-shadow: 0 0 0 2px rgba(255,255,255,.24); }
 
     /* The chat shell must fill the real viewport, including standalone PWA
        windows and phones with a system navigation bar. */
@@ -1930,7 +1934,6 @@
         <span class="c2-brand-mark">Z</span>
         <div><strong>PaperBuddy</strong><span>Studify AI assistant</span></div>
       </div>
-      <div class="c2-side-banner" id="sideBanner" hidden></div>
 
       <button class="c2-new" id="newChat" type="button">
         <span class="c2-plus">+</span><span>New chat</span>
@@ -2139,7 +2142,7 @@
   </div>
 
   <script src="assets/library.js"></script>
-  <script src="assets/site.js?v=20261208z"></script>
+  <script src="assets/site.js?v=20261208aa"></script>
   <script src="assets/glass.js"></script>
   <script src="assets/widget.js"></script>
   <script src="assets/premium.js"></script>
@@ -2151,6 +2154,6 @@
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="assets/chat2.js?v=20261208z"></script>
+  <script src="assets/chat2.js?v=20261208aa"></script>
 </body>
 </html>

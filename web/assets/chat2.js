@@ -258,17 +258,17 @@
         mainEl.classList.remove("has-chat-bg");
       }
     }
-    const brandBanner = $("sideBanner");
+    const brandBanner = $("c2User");
     const brand = document.querySelector(".c2-brand-row");
     if (brand) brand.classList.remove("has-banner");
     if (brandBanner) {
       const banner = user && user.banner ? String(user.banner) : "";
       if (banner && /^[a-z0-9_-]+\.(webp|svg)$/i.test(banner)) {
         brandBanner.style.setProperty("--side-banner", `url("/assets/banners/${banner}")`);
-        brandBanner.hidden = false;
+        brandBanner.classList.add("has-banner");
       } else {
         brandBanner.style.removeProperty("--side-banner");
-        brandBanner.hidden = true;
+        brandBanner.classList.remove("has-banner");
       }
     }
   }
