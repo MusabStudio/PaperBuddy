@@ -21,7 +21,7 @@
 
 
   const AVATARS = Array.from({ length: 40 }, (_, i) => `avatar-${String(i + 1).padStart(2, "0")}`);
-  const FRAMES = Array.from({ length: 40 }, (_, i) => `frame-${String(i + 1).padStart(2, "0")}`);
+  const FRAMES = Array.from({ length: 41 }, (_, i) => `frame-${String(i + 1).padStart(2, "0")}`);
   const FRAME_NAMES = [
     "Disco",
     "Flower Checkpoint",
@@ -62,7 +62,8 @@
     "In Love",
     "Mischievous Kitties Hearts",
     "Starry Eyed",
-    "Sakura Warrior"
+    "Sakura Warrior",
+    "Golden Hex"
   ];
   const FEATURED_FRAME = "frame-featured-ayesha";
   function isFeatured(user) {

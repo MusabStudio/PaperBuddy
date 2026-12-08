@@ -398,5 +398,15 @@
     "height": 288,
     "frames": 60,
     "alpha": true
+  },
+  {
+    "id": "frame-41",
+    "file": "deco-41.png",
+    "source": "golden_hex.png",
+    "label": "Golden Hex",
+    "width": 288,
+    "height": 288,
+    "frames": 60,
+    "alpha": true
   }
 ]

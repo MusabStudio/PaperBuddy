@@ -294,7 +294,7 @@ function normalizeFrame(user, frame) {
     if (!isFeaturedUser(user)) return "";
     return FEATURED_FRAME;
   }
-  if (/^frame-(0[1-9]|[1-3][0-9]|40)$/.test(f)) return f;
+  if (/^frame-(0[1-9]|[1-3][0-9]|4[01])$/.test(f)) return f;
   return "";
 }
 

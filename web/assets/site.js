@@ -129,7 +129,7 @@
     const avatar = user && /^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.avatar || "")) ? user.avatar : "";
     const media = user && /^media:[\w.-]+$/.test(String(user.avatar || "")) ? String(user.avatar).slice(6) : "";
     const featured = !!user && (user.featuredRose === true || user.featured === true);
-    let frame = user && (/^frame-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.frame || "")) || String(user.frame || "") === FEATURED_FRAME) ? user.frame : "";
+    let frame = user && (/^frame-(0[1-9]|[1-3][0-9]|4[01])$/.test(String(user.frame || "")) || String(user.frame || "") === FEATURED_FRAME) ? user.frame : "";
     if (frame === "frame-26") frame = featured ? FEATURED_FRAME : "";
     if (frame === FEATURED_FRAME && !featured) frame = "";
     const initial = esc(((user && user.name ? user.name[0] : "S") || "S").toUpperCase());
