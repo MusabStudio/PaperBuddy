@@ -1438,6 +1438,7 @@
         else if (action === "copy") copyConversation();
         else if (action === "share") shareCurrent();
         else if (action === "rename") renameCurrent();
+        else if (action === "install") { if (window.PBInstall) window.PBInstall.prompt(); }
         else if (action === "delete") deleteCurrent();
       };
     });

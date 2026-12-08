@@ -404,5 +404,127 @@
     return s;
   }
 
+
+  /* ---------- PWA install ---------- */
+  const INSTALL_KEY = "pb_install_dismissed_at";
+  const INSTALL_COOL = 14 * 24 * 60 * 60 * 1000;
+  let deferredInstall = null;
+  let installBanner = null;
+
+  function installStandalone() {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  }
+  function installMobile() {
+    return window.matchMedia && window.matchMedia("(max-width: 860px)").matches;
+  }
+  function installCooling() {
+    try {
+      const at = +localStorage.getItem(INSTALL_KEY) || 0;
+      return !!at && Date.now() - at < INSTALL_COOL;
+    } catch { return false; }
+  }
+  function installDismiss() {
+    try { localStorage.setItem(INSTALL_KEY, String(Date.now())); } catch {}
+  }
+  function installRemoveBanner() {
+    if (!installBanner) return;
+    const el = installBanner;
+    installBanner = null;
+    el.classList.remove("on");
+    setTimeout(() => el.remove(), 260);
+  }
+  function installHelp() {
+    if (document.getElementById("pbInstallHelp")) return;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const steps = ios
+      ? ["Tap the <b>Share</b> button in Safari.", "Scroll down and tap <b>Add to Home Screen</b>.", "Tap <b>Add</b> to finish."]
+      : ["Open the browser menu (<b>&#8942;</b>).", "Tap <b>Install app</b> or <b>Add to Home screen</b>.", "Confirm to add the shortcut."];
+    const wrap = document.createElement("div");
+    wrap.id = "pbInstallHelp";
+    wrap.className = "pb-install-help";
+    wrap.innerHTML = `
+      <div class="pb-install-sheet" role="dialog" aria-modal="true" aria-labelledby="pbInstallTitle">
+        <div class="pb-install-sheet-head">
+          <span class="pb-install-mark">Z</span>
+          <div><strong id="pbInstallTitle">Add Studify to your home screen</strong><span>It opens like an app, in one tap.</span></div>
+        </div>
+        <ol class="pb-install-steps">${steps.map((x) => `<li>${x}</li>`).join("")}</ol>
+        <div class="pb-install-sheet-actions">
+          <button type="button" class="btn btn-gold shine" data-install-close>Got it</button>
+          <button type="button" class="btn" data-install-later>Not now</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    requestAnimationFrame(() => wrap.classList.add("on"));
+    const close = (dismiss) => {
+      wrap.classList.remove("on");
+      document.removeEventListener("keydown", onKey);
+      if (dismiss) installDismiss();
+      installRemoveBanner();
+      setTimeout(() => wrap.remove(), 220);
+    };
+    const onKey = (e) => { if (e.key === "Escape") close(true); };
+    wrap.querySelector("[data-install-close]").onclick = () => close(false);
+    wrap.querySelector("[data-install-later]").onclick = () => close(true);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) close(true); });
+    document.addEventListener("keydown", onKey);
+  }
+  async function installPrompt() {
+    if (deferredInstall) {
+      deferredInstall.prompt();
+      const choice = await deferredInstall.userChoice.catch(() => null);
+      deferredInstall = null;
+      if (choice && choice.outcome === "accepted") { installRemoveBanner(); return; }
+      installDismiss();
+      installRemoveBanner();
+      return;
+    }
+    installHelp();
+  }
+  function installShow() {
+    if (installStandalone() || installCooling() || !installMobile() || installBanner) return;
+    if (document.getElementById("pbInstallHelp")) return;
+    try { if (sessionStorage.getItem("pb_install_seen") === "1") return; } catch {}
+    installBanner = document.createElement("div");
+    installBanner.id = "pbInstall";
+    installBanner.className = "pb-install";
+    installBanner.innerHTML = `
+      <span class="pb-install-mark">Z</span>
+      <div class="pb-install-copy"><strong>Install Studify</strong><span>One tap on your home screen.</span></div>
+      <button type="button" class="pb-install-go">Install</button>
+      <button type="button" class="pb-install-x" aria-label="Not now">&times;</button>`;
+    document.body.appendChild(installBanner);
+    requestAnimationFrame(() => installBanner.classList.add("on"));
+    try { sessionStorage.setItem("pb_install_seen", "1"); } catch {}
+    installBanner.querySelector(".pb-install-go").onclick = installPrompt;
+    installBanner.querySelector(".pb-install-x").onclick = () => { installDismiss(); installRemoveBanner(); };
+  }
+  window.PBInstall = { show: installShow, prompt: installPrompt, help: installHelp, standalone: installStandalone };
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstall = e;
+    setTimeout(installShow, 900);
+  });
+  window.addEventListener("appinstalled", () => {
+    installRemoveBanner();
+    deferredInstall = null;
+    document.querySelectorAll('[data-more="install"]').forEach((b) => { b.hidden = true; });
+  });
+
+  if (installStandalone()) {
+    document.querySelectorAll('[data-more="install"]').forEach((b) => { b.hidden = true; });
+  }
+
+  if ("serviceWorker" in navigator && !installStandalone()) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+
+  if (!installStandalone() && !/\/admin(\.html)?\/?$/i.test(location.pathname)) {
+    setTimeout(() => { if (!deferredInstall) installShow(); }, 4000);
+  }
+
   window.UI = { el, toast, api, openPdf, closeViewer, paintAuth, md, gateModal, lockPanel, avatarMarkup };
 })();
