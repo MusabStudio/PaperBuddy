@@ -71,7 +71,7 @@ Board papers are scattered across group chats, blurry photos and dead links. Stu
 - Practice that checks MCQs and written answers
 - **Studify**, an AI tutor that explains *how* to solve, not just *what* the answer is
 - PDF, DOCX, image and camera input
-- A shareable image library and read-only chat links
+- A shareable media library (images, PDFs and DOCX) and read-only chat links
 
 > **Independent project.** Not affiliated with, endorsed by, or operated by any board. Model papers belong to their boards; guess papers are clearly marked practice material.
 
@@ -118,7 +118,7 @@ Copying a formula gives readable text, not duplicated MathML.
 
 ### 📄 PDF & DOCX that genuinely get read
 
-PDFs are text-extracted (up to 40 pages / 20,000 characters) and page images are sent for visual context. DOCX files are text-extracted with Mammoth.
+PDFs are text-extracted (up to 200 pages / 120,000 characters). Long PDFs are split into chunks and the most relevant sections are sent to the model; the original PDF is uploaded, never converted to page images. DOCX files are text-extracted with Mammoth.
 
 The AI can answer questions about the document, and the chat keeps the document text in memory.
 
@@ -136,23 +136,23 @@ Images stay compact in the chat and open in a full viewer with a share link.
 <tr>
 <td width="50%" valign="top">
 
-### 🗂️ Per-chat image library
+### Per-chat media library
 
-Every image used in a chat is saved automatically. Open **Images** above Recents to see:
+Every image, PDF and DOCX used in a chat is saved automatically. Open **Media** above Recents to see:
 
 - **This chat**
 - **All chats** with chat titles
 
-Every image has a stable `/vps/media/...` share link.
+Every image and document has a stable `/vps/media/...` link.
 
 </td>
 <td width="50%" valign="top">
 
-### 🔗 Share chats and images
+### Share chats and media
 
 The 3-dots menu can create a public read-only chat link. Shared pages render the same messages, maths, images and document cards.
 
-A shared image link is public but unguessable.
+A shared media link is public but unguessable.
 
 </td>
 </tr>
@@ -216,8 +216,8 @@ If a page or image contains several numbered questions, Studify lists what it ca
 </tr>
 <tr>
 <td width="50%">
-<img src="docs/assets/image-library.png" alt="Image library modal with this-chat and all-chats views" width="100%">
-<sub><b>Image library</b> — this chat or all chats, copy a share link</sub>
+<img src="docs/assets/image-library.png" alt="Media library modal with this-chat and all-chats views" width="100%">
+<sub><b>Media library</b> - images and documents, this chat or all chats</sub>
 </td>
 <td width="50%">
 <img src="docs/assets/mobile-camera.png" alt="Mobile camera attachment flow" width="100%">
@@ -263,11 +263,13 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Multi-question pages** | Lists visible question numbers and asks which one to start with; follow-ups keep the image |
 | **Explanation-first maths** | Defines symbols, states rules, shows every step and why, then checks |
 | **Attachments** | Up to 4 images/PDF/DOCX per message; paste, drag-drop, camera |
-| **PDF reading** | Extracted text + rendered page images + original PDF download |
+| **PDF reading** | Extracted text, chunked for long PDFs, plus the original download; no page-image conversion |
 | **DOCX reading** | Extracted text + original DOCX download |
-| **Image library** | Per-chat and all-chat views, sorted newest first, share links |
+| **Media library** | Per-chat and all-chat views for images, PDFs and DOCX, sorted newest first |
+| **AI chat titles** | The model writes a short title from the conversation instead of using the first few words |
+| **First-chat greeting** | Starter suggestions on the first chat, then a personalised time-aware greeting |
 | **Chat sharing** | Public read-only link, copy/open/disable |
-| **Image sharing** | Stable `/vps/media/<id>` links from the viewer or library |
+| **Media sharing** | Stable `/vps/media/<id>` links for images and documents |
 | **Flashcards** | 12 cards per subject, flip and shuffle |
 | **Badges** | 14 badges tied to real progress |
 | **Accounts** | Per-user profiles, avatars, animated frames, saved attempts, best scores |
@@ -351,7 +353,7 @@ The sidebar chat list scrolls independently: rows keep their full height, the li
 
 ### Stable media bridge
 
-The VPS media service is not exposed with a random public tunnel name. The Worker owns the stable public path:
+The VPS media service stores images in `images/`, PDFs in `pdf/` and DOCX in `docs/`. It is not exposed with a random public tunnel name; the Worker owns the stable public path:
 
 ```text
 https://paperbuddy.zylino.workers.dev/vps/media/<file-id>
@@ -382,7 +384,7 @@ The VPS automatically registers its current tunnel URL into D1, and the Worker u
 | **Frontend** | Vanilla HTML, CSS and JavaScript — no React runtime |
 | **Math** | KaTeX + auto-render + mhchem |
 | **Streaming** | Server-Sent Events (SSE) |
-| **Documents** | pdf.js (PDF text + page images), Mammoth (DOCX text) |
+| **Documents** | pdf.js (PDF text extraction), Mammoth (DOCX text) |
 | **Media** | PaperBuddy VPS media store behind a stable Worker gateway |
 | **AI** | Text + vision models through an OpenAI-compatible API |
 | **Memory** | D1 recent-chat retrieval injected into the system prompt |
@@ -511,7 +513,8 @@ worker/
   src/index.js              API: auth, papers, grading, chat, share, media
   src/data/prompts.js       Studify teaching rules + examiner prompts
   schema.sql                users, sessions, attempts, chats, images, shares
-  migrate_chat_features.sql image library, sharing, VPS registry
+  migrate_chat_features.sql media library, sharing, VPS registry
+  migrate_media_library.sql  media kind/file/name/pages columns
 web/
   index · groups · library · gallery · papers · practice · practice-any
   chat · flashcards · account · admin · shared
@@ -540,7 +543,7 @@ docs/                       research, prompts and README assets
 - AI keys live in Worker secrets, never in client code
 - Share tokens are unguessable and read-only
 - Long-term memory is scoped to the signed-in user and never crosses accounts
-- Deleting a chat removes its messages, image-library rows and share link
+- Deleting a chat removes its messages, media-library rows and share link
 - Uploaded media is served through the Worker’s stable media gateway
 
 ---
@@ -578,9 +581,12 @@ docs/                       research, prompts and README assets
 - [x] Multi-attachment (4 images/PDF/DOCX)
 - [x] PDF text + page-image reading
 - [x] DOCX text reading
-- [x] Per-chat and all-chat image library
+- [x] Per-chat and all-chat media library
 - [x] Public read-only chat sharing
 - [x] Stable VPS media bridge with automatic registration
+- [x] Separate VPS folders for images, PDFs and DOCX
+- [x] PDF text extraction with chunked reading for long documents
+- [x] AI-generated chat titles and time-aware greetings
 - [x] Persistent cross-chat memory
 - [x] Explanation-first mathematics
 - [x] Multi-question page handling
@@ -613,6 +619,11 @@ docs/                       research, prompts and README assets
 - **Smooth streaming:** KaTeX results are cached, paints are batched with `requestAnimationFrame`, and scrolling is throttled to one update per paint.
 - **Long answers:** if a completion reaches its output limit, Studify automatically asks the model to continue and appends the continuation to the same streamed answer.
 - **Persistent memory:** recent messages from the user's other chats are injected into the system prompt; the current chat stays in normal history.
+- **PDF reading:** PDFs are read as extracted text, never converted to page images. Long documents are split into chunks, scored against the question, and the most relevant sections (plus the start) are sent to the model.
+- **Media library:** images, PDFs and DOCX share one `chat_images` table with `kind`, `file_id`, `name` and `pages`; the `Media` modal shows the right card for each.
+- **VPS folders:** new files go to `images/`, `pdf/` and `docs/`; older files in the root are still served.
+- **AI titles:** a small model call writes a 3-6 word title for a new chat; the first-4-words fallback is only used if that call fails.
+- **Greeting:** the first chat shows starter suggestions; later new chats show one of 20 time-aware sentences with the student's name.
 - **Visual follow-ups:** a text follow-up in an image chat reuses the latest image(s) in the vision request, so “solve question 7” still sees the page.
 - **Multi-question pages:** the model lists visible question numbers and asks which one to start with; it does not attempt every question or invent numbers.
 - **Smart auto-scroll:** the chat follows new tokens until you scroll up; it resumes following when you return to the bottom.
