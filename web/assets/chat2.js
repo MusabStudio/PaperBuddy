@@ -1646,7 +1646,7 @@
   })();
 
   /* ---------- send ---------- */
-  async function send(text, action, regenerate) {
+  async function send(text, action, regenerate, voice = null) {
     if (streaming) return;
     stopStreamPaint();
     removeChatEnd();
@@ -1702,7 +1702,7 @@
         headers: { "content-type": "application/json" },
         credentials: "same-origin",
         signal: ac.signal,
-        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, images, documents, think: thinkMode, curriculum }),
+        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, images, documents, think: voice ? false : thinkMode, curriculum, voice: !!voice, grammar: !!(voice && voice.grammar) }),
       });
 
       const ctype = res.headers.get("content-type") || "";
@@ -1712,6 +1712,7 @@
         handled = true;
         const replyText = data.reply || data.message || data.error || "No answer.";
         addMessage("assistant", replyText, { id: data.id });
+        if (voice && voice.onDone) voice.onDone(replyText);
         if (data.title) setTitle(data.title);
         if (data.wall && UI.wallBreak) UI.wallBreak();
         loadList();
@@ -1747,6 +1748,7 @@
             ensureRow();
             full += evt.t;
             scheduleStreamPaint(bubble, full);
+            if (voice && voice.onToken) voice.onToken(evt.t);
           }
           if (evt.done) {
             ensureRow();
@@ -1758,6 +1760,7 @@
             if (evt.title) setTitle(evt.title);
             loadList();
             loadImages();
+            if (voice && voice.onDone) voice.onDone(full);
           }
         }
       }
@@ -1788,6 +1791,7 @@
       } else {
         t.remove();
         addMessage("assistant", "Connection lost. Try again.");
+        if (voice && voice.onError) voice.onError("Connection lost. Try again.");
       }
     } finally {
       stopStreamPaint();
@@ -1809,6 +1813,7 @@
         }
       }
       renderChatEnd();
+      if (voice && voice.onEnd) voice.onEnd();
     }
   }
 
@@ -2048,6 +2053,382 @@
       }
     });
   }
+
+  /* ---------- voice mode ---------- */
+  const voiceModeEl = $("voiceMode");
+  const voiceLogEl = $("voiceLog");
+  const voiceOrbEl = $("voiceOrb");
+  const voiceStatusEl = $("voiceStatus");
+  const voiceMicEl = $("voiceMic");
+  const voiceCloseEl = $("voiceClose");
+  const voiceInputEl = $("voiceInput");
+  const voiceFormEl = $("voiceForm");
+  const voiceGrammarEl = $("voiceGrammar");
+  const voiceBtnEl = $("voiceBtn");
+  const SpeechClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const voiceSynth = window.speechSynthesis;
+
+  let voiceOpen = false;
+  let voiceListening = false;
+  let voiceSending = false;
+  let voiceGrammar = true;
+  let voiceRec = null;
+  let voiceFinalText = "";
+  let voiceSilenceTimer = 0;
+  let voiceRestartTimer = 0;
+  let voiceSpeakBuf = "";
+  let voiceUtterances = 0;
+  let voiceChosenVoice = null;
+  let voiceBotBubble = null;
+
+  try {
+    voiceGrammar = localStorage.getItem("pb_voice_grammar") !== "0";
+  } catch {}
+
+  function voiceStatus(text) {
+    if (voiceStatusEl) voiceStatusEl.textContent = text;
+  }
+
+  function voiceOrbState(state) {
+    if (!voiceOrbEl) return;
+    voiceOrbEl.classList.toggle("listening", state === "listening");
+    voiceOrbEl.classList.toggle("speaking", state === "speaking");
+    voiceOrbEl.classList.toggle("thinking", state === "thinking");
+  }
+
+  function voiceScroll() {
+    if (voiceLogEl) voiceLogEl.scrollTop = voiceLogEl.scrollHeight;
+  }
+
+  function voiceBubble(role, text, interim = false) {
+    if (!voiceLogEl) return null;
+    const el = document.createElement("div");
+    el.className = "voice-msg " + (role === "user" ? "user" : "bot") + (interim ? " interim" : "");
+    el.textContent = text;
+    voiceLogEl.appendChild(el);
+    voiceScroll();
+    return el;
+  }
+
+  function voiceUpdateGrammar() {
+    if (!voiceGrammarEl) return;
+    voiceGrammarEl.classList.toggle("on", voiceGrammar);
+    voiceGrammarEl.setAttribute("aria-pressed", String(voiceGrammar));
+    const label = voiceGrammarEl.querySelector("span");
+    if (label) label.textContent = voiceGrammar ? "Grammar coach" : "Grammar off";
+    try { localStorage.setItem("pb_voice_grammar", voiceGrammar ? "1" : "0"); } catch {}
+  }
+
+  function voicePickVoice() {
+    if (!voiceSynth || !voiceSynth.getVoices) return;
+    const voices = voiceSynth.getVoices() || [];
+    const english = voices.filter((v) => /^en([-_]|$)/i.test(v.lang || ""));
+    voiceChosenVoice = english.find((v) => /natural|online|google|aria|jenny|samantha|zira/i.test(v.name || ""))
+      || english[0]
+      || voices[0]
+      || null;
+  }
+  if (voiceSynth) {
+    voicePickVoice();
+    try { voiceSynth.addEventListener("voiceschanged", voicePickVoice); } catch { voiceSynth.onvoiceschanged = voicePickVoice; }
+  }
+
+  function voicePlain(text) {
+    return String(text || "")
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/\\\[[\s\S]*?\\\]/g, " ")
+      .replace(/\\\([\s\S]*?\\\)/g, " ")
+      .replace(/\$\$[\s\S]*?\$\$/g, " ")
+      .replace(/\$[^$]*\$/g, " ")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/[*_#`>~]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function voiceEnqueueSentence(sentence) {
+    const clean = voicePlain(sentence);
+    if (!clean || !voiceSynth) return;
+    voiceUtterances += 1;
+    const utterance = new SpeechSynthesisUtterance(clean);
+    if (voiceChosenVoice) utterance.voice = voiceChosenVoice;
+    utterance.rate = 1.02;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+    utterance.onstart = () => {
+      voiceOrbState("speaking");
+      voiceStatus("Studify is speaking...");
+      if (voiceListening) voiceStopRecognition();
+    };
+    const finish = () => {
+      voiceUtterances = Math.max(0, voiceUtterances - 1);
+      if (voiceUtterances) return;
+      voiceOrbState(voiceSending ? "thinking" : "listening");
+      if (voiceOpen && !voiceSending && !voiceListening) voiceResumeListening();
+    };
+    utterance.onend = finish;
+    utterance.onerror = finish;
+    try {
+      voiceSynth.speak(utterance);
+    } catch {
+      voiceUtterances = Math.max(0, voiceUtterances - 1);
+    }
+  }
+
+  function voiceFeedSpeech(text) {
+    voiceSpeakBuf += text;
+    const re = /[^.!?…]*[.!?…]+["')\]]*\s+/g;
+    let match;
+    let last = 0;
+    while ((match = re.exec(voiceSpeakBuf))) {
+      const sentence = voiceSpeakBuf.slice(last, match.index + match[0].length).trim();
+      last = match.index + match[0].length;
+      if (sentence) voiceEnqueueSentence(sentence);
+    }
+    voiceSpeakBuf = voiceSpeakBuf.slice(last);
+  }
+
+  function voiceFlushSpeech() {
+    const rest = voiceSpeakBuf.trim();
+    voiceSpeakBuf = "";
+    if (rest) voiceEnqueueSentence(rest);
+  }
+
+  function voiceStopSpeaking() {
+    if (!voiceSynth) return;
+    try { voiceSynth.cancel(); } catch {}
+    voiceUtterances = 0;
+    voiceSpeakBuf = "";
+  }
+
+  function voiceStopRecognition() {
+    clearTimeout(voiceSilenceTimer);
+    clearTimeout(voiceRestartTimer);
+    if (voiceRec) {
+      try {
+        voiceRec.onend = null;
+        voiceRec.onerror = null;
+        voiceRec.stop();
+      } catch {}
+      voiceRec = null;
+    }
+    voiceListening = false;
+    voiceMicEl?.classList.remove("listening");
+    voiceMicEl?.setAttribute("aria-label", "Start listening");
+  }
+
+  function voiceResumeListening() {
+    if (!voiceOpen || voiceSending || voiceListening) return;
+    if (voiceSynth && (voiceSynth.speaking || voiceSynth.pending)) return;
+    clearTimeout(voiceRestartTimer);
+    voiceRestartTimer = setTimeout(() => {
+      if (voiceOpen && !voiceSending && !voiceListening) voiceStartRecognition();
+    }, 220);
+  }
+
+  function voiceStartRecognition() {
+    if (!SpeechClass || !voiceOpen || voiceSending || voiceListening) return;
+    if (voiceSynth && (voiceSynth.speaking || voiceSynth.pending)) return;
+    try {
+      const rec = new SpeechClass();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = navigator.language || "en-US";
+      rec.onstart = () => {
+        voiceListening = true;
+        voiceMicEl?.classList.add("listening");
+        voiceMicEl?.setAttribute("aria-label", "Pause listening");
+        voiceOrbState("listening");
+        voiceStatus("Listening...");
+      };
+      rec.onresult = (event) => {
+        clearTimeout(voiceSilenceTimer);
+        let interim = "";
+        let final = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const result = event.results[i];
+          const transcript = String((result[0] && result[0].transcript) || "");
+          if (result.isFinal) final += transcript;
+          else interim += transcript;
+        }
+        if (interim) voiceStatus("Listening: " + interim.trim());
+        if (final) {
+          voiceFinalText = (voiceFinalText + " " + final).trim();
+          voiceStatus("Listening...");
+          clearTimeout(voiceSilenceTimer);
+          voiceSilenceTimer = setTimeout(() => {
+            const text = voiceFinalText.trim();
+            voiceFinalText = "";
+            if (text) voiceCommit(text);
+          }, 850);
+        }
+      };
+      rec.onerror = (event) => {
+        const error = event && event.error ? event.error : "";
+        if (error === "not-allowed" || error === "service-not-allowed") {
+          voiceStatus("Microphone permission is blocked. Type below.");
+          voiceStopRecognition();
+        } else if (error !== "no-speech" && error !== "aborted") {
+          voiceStatus("Microphone error. Tap the mic to try again.");
+        }
+      };
+      rec.onend = () => {
+        voiceListening = false;
+        voiceMicEl?.classList.remove("listening");
+        voiceMicEl?.setAttribute("aria-label", "Start listening");
+        if (voiceOpen && !voiceSending && !(voiceSynth && (voiceSynth.speaking || voiceSynth.pending))) {
+          clearTimeout(voiceRestartTimer);
+          voiceRestartTimer = setTimeout(() => {
+            if (voiceOpen && !voiceSending && !voiceListening) voiceStartRecognition();
+          }, 260);
+        }
+      };
+      voiceRec = rec;
+      rec.start();
+    } catch {
+      voiceStatus("Speech recognition is unavailable here. Type below.");
+      voiceInputEl?.focus();
+    }
+  }
+
+  function voiceCommit(text) {
+    const clean = String(text || "").trim();
+    if (!clean || voiceSending || streaming) return;
+    clearTimeout(voiceSilenceTimer);
+    voiceFinalText = "";
+    voiceStopRecognition();
+    voiceStopSpeaking();
+    voiceSending = true;
+    voiceSpeakBuf = "";
+    voiceUtterances = 0;
+    voiceBotBubble = null;
+    voiceOrbState("thinking");
+    voiceStatus("Thinking...");
+    voiceBubble("user", clean);
+
+    const voiceObserver = {
+      grammar: voiceGrammar,
+      onToken: (delta) => {
+        if (!voiceBotBubble) voiceBotBubble = voiceBubble("bot", "");
+        if (voiceBotBubble) voiceBotBubble.textContent += delta;
+        voiceScroll();
+        voiceFeedSpeech(delta);
+      },
+      onDone: (fullText) => {
+        const textOut = String(fullText || "").trim();
+        if (!voiceBotBubble) voiceBotBubble = voiceBubble("bot", textOut);
+        else if (textOut) voiceBotBubble.textContent = textOut;
+        voiceScroll();
+        voiceFlushSpeech();
+        voiceSending = false;
+        if (!voiceSynth || (voiceUtterances === 0 && !voiceSynth.speaking && !voiceSynth.pending)) {
+          voiceOrbState("listening");
+          voiceStatus("Listening...");
+          voiceResumeListening();
+        }
+      },
+      onError: (message) => {
+        voiceSending = false;
+        const textOut = String(message || "Connection lost. Try again.");
+        if (!voiceBotBubble) voiceBotBubble = voiceBubble("bot", textOut);
+        else voiceBotBubble.textContent = textOut;
+        voiceOrbState(null);
+        voiceStatus("Something went wrong. Tap the mic to try again.");
+      },
+      onEnd: () => {
+        voiceSending = false;
+        if (!voiceSynth || (voiceUtterances === 0 && !voiceSynth.speaking && !voiceSynth.pending)) {
+          if (voiceOpen && !voiceListening) {
+            voiceOrbState("listening");
+            voiceResumeListening();
+          }
+        }
+      },
+    };
+
+    send(clean, "", false, voiceObserver).catch(() => {
+      voiceSending = false;
+      voiceStatus("Something went wrong. Tap the mic to try again.");
+    });
+  }
+
+  function voiceOpenMode() {
+    if (!voiceModeEl) return;
+    if (streaming) return UI.toast("Wait for the current answer to finish");
+    voiceOpen = true;
+    voiceModeEl.hidden = false;
+    document.body.classList.add("voice-open");
+    if (voiceLogEl) voiceLogEl.innerHTML = "";
+    voiceBotBubble = null;
+    voiceSending = false;
+    voiceFinalText = "";
+    voiceSpeakBuf = "";
+    voiceUtterances = 0;
+    voiceOrbState(null);
+    voiceStatus("Tap the mic and start talking");
+    voiceBubble("bot", "Hey, I'm listening. Ask me anything — or ask me to correct your grammar while you talk.");
+    voiceUpdateGrammar();
+    setTimeout(() => {
+      if (!SpeechClass) {
+        voiceStatus("Speech recognition isn't available in this browser. Type below.");
+        voiceInputEl?.focus();
+        return;
+      }
+      voiceStartRecognition();
+    }, 250);
+  }
+
+  function voiceCloseMode() {
+    voiceOpen = false;
+    voiceSending = false;
+    voiceStopRecognition();
+    voiceStopSpeaking();
+    if (voiceModeEl) voiceModeEl.hidden = true;
+    document.body.classList.remove("voice-open");
+    voiceOrbState(null);
+    voiceStatus("Tap the mic and start talking");
+    scroll(true);
+  }
+
+  if (voiceBtnEl) voiceBtnEl.addEventListener("click", voiceOpenMode);
+  if (voiceCloseEl) voiceCloseEl.addEventListener("click", voiceCloseMode);
+  if (voiceGrammarEl) {
+    voiceUpdateGrammar();
+    voiceGrammarEl.addEventListener("click", () => {
+      voiceGrammar = !voiceGrammar;
+      voiceUpdateGrammar();
+    });
+  }
+  if (voiceMicEl) {
+    voiceMicEl.addEventListener("click", () => {
+      if (voiceListening) {
+        voiceStopRecognition();
+        voiceOrbState(null);
+        voiceStatus("Paused. Tap the mic to listen.");
+        return;
+      }
+      if (voiceSynth && (voiceSynth.speaking || voiceSynth.pending)) {
+        voiceStopSpeaking();
+      }
+      voiceFinalText = "";
+      voiceOrbState("listening");
+      voiceStatus("Listening...");
+      voiceStartRecognition();
+    });
+  }
+  if (voiceFormEl) {
+    voiceFormEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = voiceInputEl ? voiceInputEl.value.trim() : "";
+      if (!text) return;
+      if (voiceInputEl) voiceInputEl.value = "";
+      voiceCommit(text);
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && voiceOpen) voiceCloseMode();
+  });
 
   /* ---------- pending question from the home page ---------- */
   function takePendingAsk() {

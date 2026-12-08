@@ -86,7 +86,7 @@ Rules:
 
 /* ---------- Chat 2.0 ---------- */
 export function chat2System(ctx = {}) {
-  const { board = "", klass = "", subject = "", chapter = "", action = "", memory = "", student = "", think = false } = ctx;
+  const { board = "", klass = "", subject = "", chapter = "", action = "", memory = "", student = "", think = false, voice = false, grammar = false } = ctx;
   const scope = [board, klass, subject, chapter].filter(Boolean).join(" / ");
   const boardName = String(board || "").trim();
   const boardScoped = !!boardName && !/^(general|any|other)$/i.test(boardName);
@@ -97,6 +97,17 @@ export function chat2System(ctx = {}) {
   const modeRule = think
     ? "Think mode is ON: give a thorough, classroom-quality explanation. Define every symbol, show every algebraic step, explain why each step is allowed, include examples or common traps when useful, and finish with a check. It is fine to be long."
     : "Think mode is OFF: answer normally and quickly. Keep the reply medium length (roughly 150-350 words unless the question truly needs more). Give a short explanation, the key steps, the final answer and a quick check. Do not write a long essay. If the student wants a deeper explanation, they can turn on Think.";
+
+  const voiceRule = voice
+    ? `\nVoice conversation:
+- The student is speaking aloud through voice mode. Reply as a natural spoken tutor, in short sentences (usually 2-6).
+- Voice mode overrides the formatting rules below: do not use Markdown, bullet lists, tables, code blocks or LaTeX delimiters. Say formulas in words, for example "x squared plus three x".
+- Keep the reply focused so it can be spoken without a long wait. If the question needs more depth, give the key idea and offer to go deeper.
+${grammar
+  ? "- Grammar coach is ON: if the student makes a clear grammar mistake in their spoken message, gently add one short line like 'Small correction: ...' before answering. Do not correct every sentence or give a list of corrections. If they ask you to check their grammar while reading or talking, do it consistently and kindly."
+  : "- Grammar coach is OFF: do not correct the student's grammar unless they explicitly ask you to."}
+`
+    : "";
 
   const actions = {
     explain: "Explain the concept clearly, with one worked example.",
@@ -112,6 +123,7 @@ ${student ? "Student name: " + student + "." : ""}
 ${boardScoped ? "" : "Curriculum scope: general. Do not assume a Pakistani board, textbook or exam format unless the student mentions one. Use the student's own curriculum, notation and terminology."}
 ${memory ? "\nLong-term memory from this student's previous sessions:\n" + memory + "\nUse this memory only when it is directly relevant to the current question. Do not bring up unrelated past chats. Do not claim a detail from memory unless it appears in this block. Do not invent memories or repeat private details unnecessarily." : ""}
 ${modeRule}
+${voiceRule}
 
 Answer style:
 - Match the length and depth to the mode instruction above.

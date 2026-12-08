@@ -1014,6 +1014,8 @@ async function handleApi(req, env, url) {
     const action = String(body.action || "");
     const regenerate = !!body.regenerate;
     const think = !!body.think;
+    const voiceMode = !!body.voice;
+    const grammarCoach = !!body.grammar;
     const curriculum = String(body.curriculum || "").trim();
     const rawImages = Array.isArray(body.images) ? body.images : (body.image ? [body.image] : []);
     const rawDocs = Array.isArray(body.documents) ? body.documents : [];
@@ -1106,9 +1108,11 @@ async function handleApi(req, env, url) {
       memory,
       student: user.name,
       think,
+      voice: voiceMode,
+      grammar: grammarCoach,
     };
-    const maxOut = think ? 4096 : 1800;
-    const maxRounds = think ? 2 : 0;
+    const maxOut = voiceMode ? 900 : (think ? 4096 : 1800);
+    const maxRounds = voiceMode ? 0 : (think ? 2 : 0);
 
     if (!visionIds.length && looksLikeVisualFollowUp(userText)) {
       const recent = await env.DB.prepare(
@@ -2197,7 +2201,7 @@ export default {
 
     // Force a fresh shell for the chat after a deploy. Installed PWAs can
     // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
-    const shellVersion = "20261208aa";
+    const shellVersion = "20261208ag";
     if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
       const target = new URL(url);
       target.searchParams.set("v", shellVersion);
