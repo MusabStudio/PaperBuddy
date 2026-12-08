@@ -270,6 +270,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Media library** | Per-chat and all-chat views with search and All/Images/Documents filters |
 | **Pinned chats** | Pin a chat to keep it above the rest; pinned chats sort first |
 | **Floating composer** | The chosen chat background fills the whole pane; the composer and top bar stay translucent over it |
+| **Chat end actions** | Share the finished chat, retry the last answer, or branch the conversation into a new chat session |
 | **AI chat titles** | The model writes a short title from the conversation instead of using the first few words |
 | **First-chat greeting** | Starter suggestions on the first chat, then a deeper bilingual greeting card that starts in English and flips to Spanish |
 | **Chat sharing** | Public read-only link, copy/open/disable |
@@ -498,6 +499,7 @@ The bridge supports images and document uploads (PDF, DOCX, XLSX/XLS/CSV, TXT, M
 | `GET` | `/api/chat2/:id` | Load chat + messages |
 | `POST` | `/api/chat2/:id/message` | Streaming chat (SSE) |
 | `POST` | `/api/chat2/:id/pin` | Pin or unpin a chat |
+| `POST` | `/api/chat2/:id/branch` | Copy a chat into a new branch session |
 | `GET` | `/api/chat2/:id/images` | Media in one chat |
 | `GET` | `/api/images` | Every image and document across chats |
 | `POST` | `/api/chat2/:id/share` | Create a public share link |
@@ -589,6 +591,7 @@ docs/                       research, prompts and README assets
 - [x] Pinned chats above Recents
 - [x] Searchable media sheet with scope tabs and type filters
 - [x] Floating composer over the chat background
+- [x] End-of-chat Share, Retry answer and Branch to new chat
 - [x] Public read-only chat sharing
 - [x] Stable VPS media bridge with automatic registration
 - [x] Separate VPS folders for images, PDFs and documents
@@ -632,6 +635,8 @@ docs/                       research, prompts and README assets
 - **VPS folders:** new files go to `images/`, `pdf/` and `docs/` (all document formats); older files in the root are still served.
 - **AI titles:** a small model call writes a 3-6 word title for a new chat; the first-4-words fallback is only used if that call fails.
 - **Greeting:** the first chat shows starter suggestions; later new chats show one of 20 deeper time-aware sentences with the student's name. The card starts in English and flips to the Spanish version on click, with a paired subtitle.
+- **Branching:** `POST /api/chat2/:id/branch` copies the chat title, curriculum fields, messages and media rows into a new chat titled `Branch · ...`. The original chat is untouched, so a student can explore a side question without losing the main thread.
+- **Retry:** the end-of-chat menu calls the normal streaming endpoint with `regenerate: true`; the last answer is removed from the chat and replaced by a fresh response.
 - **Pinning:** `chats.pinned` is returned by the list and search APIs; both queries order by `pinned DESC, updated_at DESC`. The sidebar pin control calls `POST /api/chat2/:id/pin` and keeps the pin visible on the row.
 - **Floating chat:** the selected background is applied to `.c2-main`, messages are transparent, and the composer/top bar use translucent glass so the background stays visible behind them.
 - **Update safety:** HTML and `sw.js` are served with `cache-control: no-store`, chat scripts are versioned, `/chat` redirects to a versioned URL, and the service worker clears old caches, fetches the shell with `no-store`, and reloads once when a new worker takes control. The installed app starts at `/chat?v=...`.
