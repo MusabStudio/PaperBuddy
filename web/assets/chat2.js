@@ -1984,11 +1984,9 @@
 
   /* ---------- collapsible sidebar ---------- */
   const chatShell = document.querySelector(".c2");
-  const sideEl = $("side");
   const sidebarToggle = $("sidebarToggle");
   const SIDEBAR_KEY = "pb_sidebar_pinned_v2";
   let sidebarPinned = false;
-  let peekTimer = null;
   try { sidebarPinned = localStorage.getItem(SIDEBAR_KEY) === "1"; } catch {}
 
   function chatDesktop() { return window.innerWidth > 860; }
@@ -2006,18 +2004,6 @@
       sidebarToggle.setAttribute("aria-label", sidebarToggle.title);
     }
   }
-  function peekOn() {
-    if (!chatDesktop() || sidebarPinned || !chatShell) return;
-    clearTimeout(peekTimer);
-    chatShell.classList.add("sidebar-peek");
-  }
-  function peekOff() {
-    if (!chatDesktop() || sidebarPinned || !chatShell) return;
-    clearTimeout(peekTimer);
-    peekTimer = setTimeout(() => {
-      if (sideEl && !sideEl.matches(":hover")) chatShell.classList.remove("sidebar-peek");
-    }, 160);
-  }
   if (chatShell && sidebarToggle) {
     applySidebar();
     sidebarToggle.onclick = () => {
@@ -2025,12 +2011,6 @@
       try { localStorage.setItem(SIDEBAR_KEY, sidebarPinned ? "1" : "0"); } catch {}
       applySidebar();
     };
-    sidebarToggle.addEventListener("mouseenter", peekOn);
-    sidebarToggle.addEventListener("mouseleave", peekOff);
-    if (sideEl) {
-      sideEl.addEventListener("mouseenter", peekOn);
-      sideEl.addEventListener("mouseleave", peekOff);
-    }
     window.addEventListener("resize", applySidebar);
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "b") {
