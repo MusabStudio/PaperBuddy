@@ -624,7 +624,8 @@ docs/                       research, prompts and README assets
 - **VPS folders:** new files go to `images/`, `pdf/` and `docs/`; older files in the root are still served.
 - **AI titles:** a small model call writes a 3-6 word title for a new chat; the first-4-words fallback is only used if that call fails.
 - **Greeting:** the first chat shows starter suggestions; later new chats show one of 20 deeper time-aware sentences with the student's name. The card starts in Spanish and flips to the English version on click, with a paired subtitle.
-- **Update safety:** HTML and `sw.js` are served with `cache-control: no-store`, chat scripts are versioned, and the service worker clears old caches, fetches the shell with `no-store`, and reloads once when a new worker takes control.
+- **Update safety:** HTML and `sw.js` are served with `cache-control: no-store`, chat scripts are versioned, `/chat` redirects to a versioned URL, and the service worker clears old caches, fetches the shell with `no-store`, and reloads once when a new worker takes control. The installed app starts at `/chat?v=...`.
+- **Standalone layout:** on phones in `display-mode: standalone`, the composer keeps a minimum 44px safe-area gap so Android's three-button navigation bar cannot cover it.
 - **Standalone layout:** `body.chat-page` is a flex column at `100dvh`; the composer respects `env(safe-area-inset-bottom)` and the top bar respects the top inset, so installed PWAs and phones with system bars keep the composer visible.
 - **Visual follow-ups:** a text follow-up in an image chat reuses the latest image(s) in the vision request, so “solve question 7” still sees the page.
 - **Multi-question pages:** the model lists visible question numbers and asks which one to start with; it does not attempt every question or invent numbers.
