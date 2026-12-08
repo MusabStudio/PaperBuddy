@@ -789,8 +789,8 @@ async function handleApi(req, env, url) {
 
     const ext = String(req.headers.get("x-ext") || "").toLowerCase();
     const isImage = ["jpg", "jpeg", "png", "webp"].includes(ext);
-    const isDoc = ["pdf", "docx"].includes(ext);
-    if (!isImage && !isDoc) return bad("Only images, PDF or DOCX are supported.", 415);
+    const isDoc = ["pdf", "docx", "xlsx", "xls", "csv", "txt", "md", "pptx", "ppt"].includes(ext);
+    if (!isImage && !isDoc) return bad("Only images and documents are supported.", 415);
 
     const buf = await req.arrayBuffer();
     if (!buf || buf.byteLength === 0) return bad("Empty file.");
@@ -855,7 +855,7 @@ async function handleApi(req, env, url) {
     const user = await currentUser(req, env);
     if (!user) return json({ chats: [] });
     const rows = await env.DB.prepare(
-      "SELECT id,title,mode,board,klass,subject,chapter,updated_at FROM chats WHERE user_id = ? ORDER BY updated_at DESC LIMIT 50"
+      "SELECT id,title,mode,board,klass,subject,chapter,pinned,updated_at FROM chats WHERE user_id = ? ORDER BY pinned DESC, updated_at DESC LIMIT 50"
     ).bind(user.id).all();
     return json({ chats: rows.results || [] });
   }
@@ -1022,7 +1022,7 @@ async function handleApi(req, env, url) {
       id: String(d && d.id || "").replace(/[^\w.-]/g, ""),
       mediaId: String(d && d.mediaId || "").replace(/[^\w.-]/g, ""),
       name: String(d && d.name || "Document").slice(0, 120),
-      kind: /^(pdf|docx)$/i.test(String(d && d.kind || "")) ? String(d.kind).toLowerCase() : "document",
+      kind: /^(pdf|docx|xlsx|xls|csv|txt|md|pptx|ppt)$/i.test(String(d && d.kind || "")) ? String(d.kind).toLowerCase() : "document",
       pages: Math.max(0, Math.min(999, Number(d && d.pages) || 0)),
       text: String(d && d.text || "").slice(0, 120000),
     })).filter((d) => d.id || d.mediaId || d.text);
@@ -1476,13 +1476,27 @@ async function handleApi(req, env, url) {
     return json({ ok: true });
   }
 
+  const c2pin = path.match(/^\/chat2\/([\w-]+)\/pin$/);
+  if (c2pin && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in.", 401);
+    const owns = await env.DB.prepare("SELECT id FROM chats WHERE id = ? AND user_id = ?")
+      .bind(c2pin[1], user.id).first();
+    if (!owns) return bad("Chat not found", 404);
+    const body = await req.json().catch(() => ({}));
+    const pinned = body.pinned ? 1 : 0;
+    await env.DB.prepare("UPDATE chats SET pinned = ? WHERE id = ? AND user_id = ?")
+      .bind(pinned, c2pin[1], user.id).run();
+    return json({ ok: true, pinned: !!pinned });
+  }
+
   if (path === "/search" && method === "GET") {
     const user = await currentUser(req, env);
     if (!user) return json({ chats: [] });
     const q = url.searchParams.get("q") || "";
     if (!q.trim()) return json({ chats: [] });
     const rows = await env.DB.prepare(
-      "SELECT DISTINCT c.id, c.title FROM chats c JOIN chat_messages m ON m.chat_id = c.id WHERE c.user_id = ? AND (c.title LIKE ? OR m.content LIKE ?) ORDER BY c.updated_at DESC LIMIT 20"
+      "SELECT DISTINCT c.id, c.title, c.pinned, c.updated_at FROM chats c JOIN chat_messages m ON m.chat_id = c.id WHERE c.user_id = ? AND (c.title LIKE ? OR m.content LIKE ?) ORDER BY c.pinned DESC, c.updated_at DESC LIMIT 20"
     ).bind(user.id, `%${q}%`, `%${q}%`).all();
     return json({ chats: rows.results || [] });
   }
@@ -2143,7 +2157,7 @@ export default {
 
     // Force a fresh shell for the chat after a deploy. Installed PWAs can
     // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
-    const shellVersion = "20261208g";
+    const shellVersion = "20261208j";
     if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
       const target = new URL(url);
       target.searchParams.set("v", shellVersion);

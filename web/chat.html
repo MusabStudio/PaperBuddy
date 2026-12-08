@@ -845,7 +845,7 @@
     /* keep chat rows inside the sidebar; no sideways scroll */
     .c2-list { overflow-x: hidden; }
     .c2-item-row { width: 100%; max-width: 100%; overflow: visible; }
-    .c2-item { flex: 1 1 0; min-width: 0; max-width: calc(100% - 52px); }
+    .c2-item { flex: 1 1 0; min-width: 0; max-width: calc(100% - 78px); }
     .c2-tools { flex: 0 0 48px; width: 48px; justify-content: flex-end; }
 
     /* resource menu */
@@ -983,17 +983,25 @@
     body.chat-page .c2-msgs { flex: 1; min-height: 0; }
 
     .c2-tools {
+      opacity: 1;
+      pointer-events: none;
+    }
+    .c2-tools button {
       opacity: 0;
       pointer-events: none;
       transition: opacity .15s ease;
     }
-    .c2-item-row:hover .c2-tools,
-    .c2-item-row:focus-within .c2-tools {
+    .c2-item-row:hover .c2-tools button,
+    .c2-item-row:focus-within .c2-tools button {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .c2-tools .c2-pin.on {
       opacity: 1;
       pointer-events: auto;
     }
     @media (hover: none), (pointer: coarse) {
-      .c2-tools { opacity: 1; pointer-events: auto; }
+      .c2-tools button { opacity: 1; pointer-events: auto; }
     }
 
     .c2-resources-btn {
@@ -1611,6 +1619,175 @@
         linear-gradient(rgba(15,26,43,.55), rgba(15,26,43,.66)),
         var(--chat-bg);
     }
+    .c2-tools button svg { width: 12px; height: 12px; display: block; }
+    .c2-pin.on { color: #a86a1d; background: #fff4d6; }
+    .c2-item.pinned { font-weight: 600; }
+    [data-theme="dark"] .c2-pin.on { color: #ffd166; background: #3a2f14; }
+    /* attachment popover */
+    .c2-attach-wrap { position: relative; flex: 0 0 auto; display: flex; }
+    .c2-attach-menu {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 10px);
+      z-index: 90;
+      width: 274px;
+      max-width: calc(100vw - 32px);
+      padding: 6px;
+      border-radius: 16px;
+      background: #fff;
+      border: 1px solid var(--line);
+      box-shadow: 0 18px 46px rgba(11,37,69,.22);
+    }
+    .c2-attach-menu[hidden] { display: none; }
+    .c2-attach-menu button {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 9px;
+      border: 0; border-radius: 10px;
+      background: transparent; color: var(--ink);
+      font: inherit; text-align: left; cursor: pointer;
+    }
+    .c2-attach-menu button:hover { background: #f2f6fd; }
+    .c2-attach-icon {
+      width: 34px; height: 34px; flex: 0 0 auto;
+      display: grid; place-items: center;
+      border-radius: 10px; background: #eef3ff; color: #1d4f8c;
+    }
+    .c2-attach-icon svg { width: 17px; height: 17px; }
+    .c2-attach-copy strong { display: block; font-size: 13px; color: var(--navy); }
+    .c2-attach-copy small { display: block; font-size: 11px; color: var(--muted); line-height: 1.3; }
+    .c2-attach-menu .c2-attach-camera { display: none; }
+    @media (max-width: 860px) { .c2-attach-menu .c2-attach-camera { display: flex; } }
+    [data-theme="dark"] .c2-attach-menu { background: #152238; border-color: #2a3d5c; box-shadow: 0 18px 46px rgba(0,0,0,.5); }
+    [data-theme="dark"] .c2-attach-menu button:hover { background: #1d3355; }
+    [data-theme="dark"] .c2-attach-icon { background: #1d3355; color: #cfe0ff; }
+    [data-theme="dark"] .c2-attach-copy strong { color: #e9f0fb; }
+    /* the chosen background covers the whole chat, with a floating composer */
+    body.chat-page .c2-main.has-chat-bg {
+      background-image:
+        linear-gradient(rgba(255,255,255,.48), rgba(255,255,255,.6)),
+        var(--chat-bg);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+    [data-theme="dark"] body.chat-page .c2-main.has-chat-bg {
+      background-image:
+        linear-gradient(rgba(15,26,43,.55), rgba(15,26,43,.66)),
+        var(--chat-bg);
+    }
+    body.chat-page .c2-main.has-chat-bg .c2-msgs { background: transparent; }
+    body.chat-page .c2-main.has-chat-bg .c2-bar {
+      background: rgba(255,255,255,.78);
+      border-bottom-color: rgba(11,37,69,.08);
+      backdrop-filter: blur(14px);
+    }
+    [data-theme="dark"] body.chat-page .c2-main.has-chat-bg .c2-bar {
+      background: rgba(15,26,43,.68);
+      border-bottom-color: rgba(255,255,255,.08);
+    }
+    body.chat-page .c2-main.has-chat-bg .c2-composer-wrap { background: transparent; }
+    body.chat-page .c2-main.has-chat-bg .c2-composer {
+      background: rgba(255,255,255,.82);
+      border-color: rgba(255,255,255,.65);
+      box-shadow: 0 18px 44px rgba(11,37,69,.22);
+      backdrop-filter: blur(18px);
+    }
+    [data-theme="dark"] body.chat-page .c2-main.has-chat-bg .c2-composer {
+      background: rgba(21,34,56,.78);
+      border-color: rgba(255,255,255,.12);
+      box-shadow: 0 18px 44px rgba(0,0,0,.35);
+    }
+    body.chat-page .c2-main.has-chat-bg .c2-empty {
+      background: rgba(255,255,255,.72);
+      border: 1px solid rgba(255,255,255,.6);
+      border-radius: 22px;
+      padding: 22px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 16px 40px rgba(11,37,69,.12);
+    }
+    [data-theme="dark"] body.chat-page .c2-main.has-chat-bg .c2-empty {
+      background: rgba(15,26,43,.72);
+      border-color: rgba(42,61,92,.8);
+    }
+    body.chat-page .c2-main.has-chat-bg .c2-empty.c2-empty-greeting {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      box-shadow: none;
+      backdrop-filter: none;
+    }
+    /* media library sheet */
+    .c2-images-box {
+      width: min(980px, 94vw);
+      max-height: min(90vh, 900px);
+      padding: 22px;
+      border-radius: 24px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      box-shadow: 0 30px 80px rgba(4,12,24,.35);
+    }
+    .c2-images-head { align-items: center; margin-bottom: 14px; }
+    .c2-images-head h3 { margin: 0; font-size: 22px; }
+    .c2-images-head p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }
+    .c2-media-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .c2-media-toolbar .c2-images-tabs { margin: 0; flex: 0 0 auto; }
+    .c2-media-search {
+      flex: 1 1 220px;
+      min-width: 180px;
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #f7faff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    .c2-media-search:focus { border-color: #9db9e6; background: #fff; }
+    .c2-media-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .c2-media-filters button {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .c2-media-filters button.on { background: #eaf1ff; color: #1d4f8c; border-color: #cfdcf2; }
+    .c2-images-grid {
+      grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
+      gap: 14px;
+      flex: 1 1 auto;
+      min-height: 120px;
+      overflow-y: auto;
+      padding: 2px 2px 8px;
+    }
+    .c2-image-card {
+      border-radius: 16px;
+      overflow: hidden;
+      transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+    }
+    .c2-image-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(11,37,69,.12); border-color: #cfdcf2; }
+    [data-theme="dark"] .c2-images-box { background: #152238; border-color: #24344f; }
+    [data-theme="dark"] .c2-media-search { background: #1a2942; border-color: #2a3d5c; color: #e6eefc; }
+    [data-theme="dark"] .c2-media-search:focus { background: #1d3355; border-color: #4a6a98; }
+    [data-theme="dark"] .c2-media-filters button { background: #1a2942; border-color: #2a3d5c; color: #c7d6ec; }
+    [data-theme="dark"] .c2-media-filters button.on { background: #1d3355; border-color: #2f4a70; color: #fff; }
+    @media (max-width: 720px) {
+      .c2-images-box {
+        width: 100%;
+        height: 100%;
+        max-height: 100%;
+        border-radius: 0;
+        padding: 16px;
+      }
+      .c2-images-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .c2-media-toolbar { gap: 8px; }
+      .c2-media-search { flex-basis: 100%; }
+    }
 </style>
 </head>
 <body class="chat-page">
@@ -1751,11 +1928,25 @@
         <div class="c2-attach-tray" id="attachTray" hidden></div>
 
         <form class="c2-composer" id="form">
-          <button class="attach-btn" id="attach" type="button" title="Add images, PDF or DOCX (up to 4)" aria-label="Add images, PDF or DOCX (up to 4)">+</button>
-          <input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
-          <button class="camera-btn" id="camera" type="button" title="Take a photo" aria-label="Take a photo">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-          </button>
+          <div class="c2-attach-wrap">
+            <button class="attach-btn" id="attach" type="button" title="Add an attachment" aria-label="Add an attachment" aria-haspopup="menu" aria-expanded="false">+</button>
+            <div class="c2-attach-menu" id="attachMenu" role="menu" hidden>
+              <button type="button" data-attach="image" role="menuitem">
+                <span class="c2-attach-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span>
+                <span class="c2-attach-copy"><strong>Image</strong><small>JPG, PNG or WebP from your gallery</small></span>
+              </button>
+              <button type="button" data-attach="doc" role="menuitem">
+                <span class="c2-attach-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg></span>
+                <span class="c2-attach-copy"><strong>Document</strong><small>PDF, DOCX, Excel, TXT, MD or PowerPoint</small></span>
+              </button>
+              <button type="button" data-attach="camera" role="menuitem" class="c2-attach-camera">
+                <span class="c2-attach-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+                <span class="c2-attach-copy"><strong>Camera</strong><small>Take a photo of the question</small></span>
+              </button>
+            </div>
+          </div>
+          <input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+          <input type="file" id="fileDocs" accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.md,.pptx,.ppt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint" multiple hidden>
           <input type="file" id="cameraFile" accept="image/*" capture="environment" hidden>
           <textarea id="input" placeholder="Ask anything..." rows="1"></textarea>
           <button class="think-btn" id="thinkBtn" type="button" aria-pressed="false" title="Think: deeper, step-by-step answer">
@@ -1793,9 +1984,17 @@
         </div>
         <button class="c2-modal-x" id="imagesClose" type="button" aria-label="Close images">&times;</button>
       </div>
-      <div class="c2-images-tabs" role="tablist" aria-label="Image library scope">
-        <button type="button" id="imagesTabChat" class="on" role="tab" aria-selected="true">This chat</button>
-        <button type="button" id="imagesTabAll" role="tab" aria-selected="false">All chats</button>
+      <div class="c2-media-toolbar">
+        <div class="c2-images-tabs" role="tablist" aria-label="Media scope">
+          <button type="button" id="imagesTabChat" class="on" role="tab" aria-selected="true">This chat</button>
+          <button type="button" id="imagesTabAll" role="tab" aria-selected="false">All chats</button>
+        </div>
+        <input class="c2-media-search" id="mediaSearch" type="search" placeholder="Search media..." autocomplete="off" aria-label="Search media">
+      </div>
+      <div class="c2-media-filters" id="mediaFilters" role="group" aria-label="Media type">
+        <button type="button" data-media-filter="all" class="on">All</button>
+        <button type="button" data-media-filter="image">Images</button>
+        <button type="button" data-media-filter="document">Documents</button>
       </div>
       <div class="c2-images-grid" id="imagesGrid"></div>
       <p class="c2-images-empty" id="imagesEmpty" hidden>Send an image or document in this chat and it will appear here.</p>
@@ -1834,7 +2033,7 @@
   </div>
 
   <script src="assets/library.js"></script>
-  <script src="assets/site.js?v=20261208g"></script>
+  <script src="assets/site.js?v=20261208j"></script>
   <script src="assets/glass.js"></script>
   <script src="assets/widget.js"></script>
   <script src="assets/premium.js"></script>
@@ -1844,6 +2043,8 @@
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
   <script src="assets/markdown.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
-  <script src="assets/chat2.js?v=20261208g"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="assets/chat2.js?v=20261208j"></script>
 </body>
 </html>

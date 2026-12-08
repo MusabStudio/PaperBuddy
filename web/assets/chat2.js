@@ -17,6 +17,8 @@
   let focusMode = false;
   let curriculum = "General";
   let imagesScope = "chat";
+  let mediaFilter = "all";
+  let mediaSearch = "";
   let viewerMedia = "";
   let chatCount = 0;
 
@@ -245,15 +247,15 @@
   }
 
   function applyChatLook(user) {
-    const msgsEl = $("msgs");
-    if (msgsEl) {
+    const mainEl = document.querySelector(".c2-main");
+    if (mainEl) {
       const bg = user && user.chatBg ? String(user.chatBg) : "";
       if (bg && /^[a-z0-9_-]+\.(webp|jpe?g|png)$/i.test(bg)) {
-        msgsEl.style.setProperty("--chat-bg", `url("/assets/backgrounds/${bg}")`);
-        msgsEl.classList.add("has-chat-bg");
+        mainEl.style.setProperty("--chat-bg", `url("/assets/backgrounds/${bg}")`);
+        mainEl.classList.add("has-chat-bg");
       } else {
-        msgsEl.style.removeProperty("--chat-bg");
-        msgsEl.classList.remove("has-chat-bg");
+        mainEl.style.removeProperty("--chat-bg");
+        mainEl.classList.remove("has-chat-bg");
       }
     }
     const brand = document.querySelector(".c2-brand-row");
@@ -408,6 +410,26 @@
     const grid = $("imagesGrid");
     const empty = $("imagesEmpty");
     if (!grid) return;
+
+    const query = mediaSearch.trim().toLowerCase();
+    const filtered = currentImages.filter((img) => {
+      const kind = String(img.kind || "image").toLowerCase();
+      if (mediaFilter === "image" && kind !== "image") return false;
+      if (mediaFilter === "document" && kind === "image") return false;
+      if (!query) return true;
+      const hay = [img.name, img.prompt, img.chat_title, img.kind].filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(query);
+    });
+
+    const filterWrap = $("mediaFilters");
+    if (filterWrap) {
+      filterWrap.querySelectorAll("[data-media-filter]").forEach((btn) => {
+        btn.classList.toggle("on", btn.dataset.mediaFilter === mediaFilter);
+        btn.setAttribute("aria-pressed", String(btn.dataset.mediaFilter === mediaFilter));
+      });
+    }
+    if ($("mediaSearch") && $("mediaSearch").value !== mediaSearch) $("mediaSearch").value = mediaSearch;
+
     if (!currentImages.length) {
       grid.innerHTML = "";
       if (empty) {
@@ -418,17 +440,27 @@
       }
       return;
     }
+    if (!filtered.length) {
+      grid.innerHTML = "";
+      if (empty) {
+        empty.hidden = false;
+        empty.textContent = query
+          ? "No media matches \u201c" + mediaSearch.trim() + "\u201d."
+          : "No " + (mediaFilter === "image" ? "images" : "documents") + " here yet.";
+      }
+      return;
+    }
     if (empty) empty.hidden = true;
-    grid.innerHTML = currentImages.map((img) => {
+    grid.innerHTML = filtered.map((img) => {
       const kind = String(img.kind || "image").toLowerCase();
-      const isDoc = kind === "pdf" || kind === "docx" || kind === "document";
+      const isDoc = kind !== "image";
       const media = escHTML(img.media_id || "");
       const fileUrl = escHTML(img.url || ("/vps/media/" + (img.file_id || img.media_id || "")));
       const when = img.created_at ? new Date(img.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
       const prompt = img.prompt ? `<p>${escHTML(img.prompt)}</p>` : "";
       const chat = imagesScope === "all" && img.chat_title ? `<small class="c2-image-chat">${escHTML(img.chat_title)}</small>` : "";
       if (isDoc) {
-        const label = kind === "pdf" ? "PDF" : kind === "docx" ? "DOCX" : "DOC";
+        const label = String(kind || "DOC").toUpperCase();
         return `<article class="c2-image-card c2-media-doc">
           <div class="c2-media-icon">${label}</div>
           <div class="c2-image-meta">
@@ -494,6 +526,8 @@
     if (modal) modal.hidden = false;
     refreshDialogLock();
     imagesScope = chatId ? "chat" : "all";
+    mediaFilter = "all";
+    mediaSearch = "";
     await loadImages(imagesScope);
   }
 
@@ -567,6 +601,20 @@
   if (imagesBtn) imagesBtn.onclick = openImagesLibrary;
   if ($("imagesTabChat")) $("imagesTabChat").onclick = () => loadImages("chat");
   if ($("imagesTabAll")) $("imagesTabAll").onclick = () => loadImages("all");
+  if ($("mediaSearch")) {
+    $("mediaSearch").addEventListener("input", (e) => {
+      mediaSearch = e.target.value || "";
+      renderImageLibrary();
+    });
+  }
+  if ($("mediaFilters")) {
+    $("mediaFilters").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-media-filter]");
+      if (!btn) return;
+      mediaFilter = btn.dataset.mediaFilter || "all";
+      renderImageLibrary();
+    });
+  }
   if ($("imagesClose")) $("imagesClose").onclick = closeImagesLibrary;
   if ($("imagesModal")) $("imagesModal").addEventListener("click", (e) => { if (e.target === $("imagesModal")) closeImagesLibrary(); });
 
@@ -800,7 +848,7 @@
           }
           const icon = document.createElement("span");
           icon.className = "attach-doc-icon";
-          icon.textContent = d.kind === "pdf" ? "PDF" : d.kind === "docx" ? "DOCX" : "FILE";
+          icon.textContent = String(d.kind || "FILE").toUpperCase();
           const info = document.createElement("span");
           info.className = "attach-doc-info";
           const name = document.createElement("strong");
@@ -858,21 +906,44 @@
         row.className = "c2-item-row";
 
         const label = document.createElement("button");
-        label.className = "c2-item" + (c.id === chatId ? " on" : "");
+        label.className = "c2-item" + (c.id === chatId ? " on" : "") + (c.pinned ? " pinned" : "");
         label.textContent = displayTitle(c.title || "New chat");
         label.title = c.title || "";
         label.onclick = () => openChat(c.id);
 
         const tools = document.createElement("span");
         tools.className = "c2-tools";
+        const pin = document.createElement("button");
+        pin.type = "button";
+        pin.className = "c2-pin" + (c.pinned ? " on" : "");
+        pin.title = c.pinned ? "Unpin chat" : "Pin chat";
+        pin.setAttribute("aria-label", pin.title);
+        pin.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 8 4 4H6l4-4-1-8Z"/></svg>';
+        pin.onclick = async (e) => {
+          e.stopPropagation();
+          pin.disabled = true;
+          try {
+            await UI.api("/chat2/" + c.id + "/pin", { method: "POST", body: JSON.stringify({ pinned: !c.pinned }) });
+            loadList($("search").value.trim());
+          } catch {
+            pin.disabled = false;
+            UI.toast("Could not update pin");
+          }
+        };
+
         const ren = document.createElement("button");
         ren.type = "button";
-        ren.textContent = "✎";
         ren.title = "Rename";
+        ren.setAttribute("aria-label", "Rename chat");
+        ren.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
+
         const del = document.createElement("button");
         del.type = "button";
-        del.textContent = "✕";
         del.title = "Delete";
+        del.setAttribute("aria-label", "Delete chat");
+        del.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>';
+
+        tools.appendChild(pin);
         tools.appendChild(ren);
         tools.appendChild(del);
 
@@ -1009,11 +1080,19 @@
   function attachmentStatus(a) {
     const size = formatSize(a.size);
     if (a.status === "ready") {
-      if (a.kind === "pdf") return "PDF" + (a.pages ? (a.pages === 1 ? " · 1 page" : " · " + a.pages + " pages") : "") + (size ? " · " + size : "");
-      if (a.kind === "docx") return "DOCX" + (size ? " · " + size : "");
-      return "Image" + (size ? " · " + size : "");
+      if (a.kind === "image") return "Image" + (size ? " · " + size : "");
+      const label = String(a.kind || "FILE").toUpperCase();
+      const pages = a.kind === "pdf" && a.pages ? (a.pages === 1 ? " · 1 page" : " · " + a.pages + " pages") : "";
+      return label + pages + (size ? " · " + size : "");
     }
-    if (a.status === "reading") return a.kind === "pdf" ? "Extracting text from PDF..." : a.kind === "docx" ? "Reading DOCX..." : "Preparing image...";
+    if (a.status === "reading") {
+      if (a.kind === "pdf") return "Extracting text from PDF...";
+      if (a.kind === "docx") return "Reading DOCX...";
+      if (a.kind === "xlsx" || a.kind === "xls") return "Reading Excel...";
+      if (a.kind === "pptx") return "Reading PowerPoint...";
+      if (a.kind === "txt" || a.kind === "md" || a.kind === "csv") return "Reading text file...";
+      return "Preparing image...";
+    }
     if (a.status === "uploading") return (a.uploadLabel || "Uploading...") + " " + (a.progress || 0) + "%";
     return "Preparing...";
   }
@@ -1037,7 +1116,7 @@
         thumb.appendChild(img);
       } else {
         thumb.classList.add("doc-text");
-        thumb.textContent = a.kind === "pdf" ? "PDF" : a.kind === "docx" ? "DOCX" : "FILE";
+        thumb.textContent = a.kind === "image" ? "IMG" : String(a.kind || "FILE").toUpperCase();
       }
 
       const info = document.createElement("div");
@@ -1225,28 +1304,83 @@
     }
   }
 
+  const DOC_KINDS = ["pdf", "docx", "xlsx", "xls", "csv", "txt", "md", "pptx", "ppt"];
+  const DOC_MIME = {
+    "application/pdf": "pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+    "application/vnd.ms-excel": "xls",
+    "text/csv": "csv",
+    "text/plain": "txt",
+    "text/markdown": "md",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+    "application/vnd.ms-powerpoint": "ppt",
+  };
+
+  function extensionOf(name) {
+    const parts = String(name || "").split(".");
+    return parts.length > 1 ? parts.pop().toLowerCase() : "";
+  }
+
+  function xmlText(value) {
+    return String(value || "")
+      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'");
+  }
+
+  async function readTextFile(file) {
+    return String(await file.text()).replace(/\r\n/g, "\n").slice(0, 120000);
+  }
+
+  async function readSheet(file) {
+    if (!window.XLSX) throw new Error("Excel reader not loaded. Check your connection and try again.");
+    const wb = window.XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const parts = (wb.SheetNames || []).map((name) => {
+      const csv = window.XLSX.utils.sheet_to_csv(wb.Sheets[name] || {});
+      return "Sheet " + name + ":\n" + csv;
+    });
+    return parts.join("\n\n").slice(0, 120000);
+  }
+
+  async function readPptx(file) {
+    if (!window.JSZip) throw new Error("PowerPoint reader not loaded. Check your connection and try again.");
+    const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+    const names = Object.keys(zip.files)
+      .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
+      .sort((a, b) => Number(a.match(/(\d+)/)[1]) - Number(b.match(/(\d+)/)[1]));
+    const parts = [];
+    for (const name of names) {
+      const xml = await zip.files[name].async("string");
+      const text = [...xml.matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)]
+        .map((m) => xmlText(m[1])).join(" ").replace(/\s+/g, " ").trim();
+      if (text) parts.push("Slide " + Number(name.match(/(\d+)/)[1]) + ": " + text);
+    }
+    return parts.join("\n\n").slice(0, 120000);
+  }
+
   async function addAttachment(file, opts = {}) {
     if (!file) return;
     const camera = !!opts.camera;
     const type = String(file.type || "");
     const fileName = String(file.name || "");
-    const isImage = camera || type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(fileName);
-    const isPdf = type === "application/pdf" || /\.pdf$/i.test(fileName);
-    const isDocx = type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || /\.docx$/i.test(fileName);
-    if (!isImage && !isPdf && !isDocx) return UI.toast("Only images, PDF or DOCX are supported");
-    if ((isPdf || isDocx) && file.size > 10 * 1024 * 1024) return UI.toast("Document must be under 10 MB");
+    const extName = extensionOf(fileName);
+    const docKind = camera ? "" : (DOC_MIME[type] || (DOC_KINDS.includes(extName) ? extName : ""));
+    const isDoc = !!docKind;
+    const isImage = !isDoc && (camera || type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(fileName));
+    if (!isImage && !isDoc) return UI.toast("Only images and documents are supported");
+    if (isDoc && file.size > 10 * 1024 * 1024) return UI.toast("Document must be under 10 MB");
     if (isImage && file.size > 20 * 1024 * 1024) return UI.toast("Image is too large");
 
     const a = {
       key: crypto.randomUUID(),
-      kind: isPdf ? "pdf" : isDocx ? "docx" : "image",
-      name: fileName || (isPdf ? "document.pdf" : isDocx ? "document.docx" : "camera.jpg"),
+      kind: isImage ? "image" : docKind,
+      name: fileName || (isImage ? "camera.jpg" : "document." + docKind),
       size: file.size,
       previewUrl: "",
       mediaId: "",
       fileId: "",
       text: "",
-      pages: isPdf ? 0 : 1,
+      pages: isImage ? 1 : 0,
       status: "reading",
       progress: 0,
       el: null,
@@ -1276,27 +1410,32 @@
         renderAttachments();
         const data = await uploadBlob(blob, ext, a.name, (pct) => updateAttachmentProgress(a, pct));
         a.mediaId = data.id;
-      } else if (isPdf) {
-        const r = await readPdf(file);
-        a.pages = r.pages;
-        a.text = r.text;
-        a.previewUrl = "";
-        a.size = file.size;
-        a.uploadLabel = "Uploading PDF...";
-        a.status = "uploading";
-        renderAttachments();
-        const fileData = await uploadBlob(file, "pdf", a.name, (pct) => updateAttachmentProgress(a, pct));
-        a.fileId = fileData.id;
-        a.mediaId = "";
       } else {
-        const text = await docxToText(file);
+        let text = "";
+        if (docKind === "pdf") {
+          const r = await readPdf(file);
+          a.pages = r.pages;
+          text = r.text;
+        } else if (docKind === "docx") {
+          text = await docxToText(file);
+        } else if (docKind === "xlsx" || docKind === "xls") {
+          text = await readSheet(file);
+        } else if (docKind === "pptx") {
+          text = await readPptx(file);
+        } else if (docKind === "ppt") {
+          throw new Error("Please save the PowerPoint as .pptx and upload that.");
+        } else {
+          text = await readTextFile(file);
+        }
+        if (!text || !text.trim()) throw new Error("That document has no readable text.");
         a.text = text;
         a.size = file.size;
-        a.uploadLabel = "Uploading DOCX...";
+        a.uploadLabel = "Uploading " + (docKind === "xlsx" || docKind === "xls" ? "spreadsheet" : docKind === "pptx" ? "presentation" : docKind.toUpperCase()) + "...";
         a.status = "uploading";
         renderAttachments();
-        const data = await uploadBlob(file, "docx", a.name, (pct) => updateAttachmentProgress(a, pct));
+        const data = await uploadBlob(file, docKind, a.name, (pct) => updateAttachmentProgress(a, pct));
         a.fileId = data.id;
+        a.mediaId = "";
       }
       a.status = "ready";
       a.progress = 100;
@@ -1339,14 +1478,48 @@
     return out;
   }
 
-  $("attach").onclick = () => $("file").click();
+  const attachBtn = $("attach");
+  const attachMenu = $("attachMenu");
+  function closeAttachMenu() {
+    if (!attachMenu) return;
+    attachMenu.hidden = true;
+    if (attachBtn) attachBtn.setAttribute("aria-expanded", "false");
+  }
+  if (attachBtn && attachMenu) {
+    attachBtn.onclick = (e) => {
+      e.stopPropagation();
+      const open = attachMenu.hidden;
+      attachMenu.hidden = !open;
+      attachBtn.setAttribute("aria-expanded", String(open));
+    };
+    attachMenu.querySelectorAll("[data-attach]").forEach((item) => {
+      item.onclick = () => {
+        closeAttachMenu();
+        if (item.dataset.attach === "image") $("file").click();
+        else if (item.dataset.attach === "doc") $("fileDocs").click();
+        else if (item.dataset.attach === "camera") $("cameraFile").click();
+      };
+    });
+    document.addEventListener("click", (e) => {
+      if (!attachMenu.hidden && !attachMenu.contains(e.target) && e.target !== attachBtn) closeAttachMenu();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeAttachMenu();
+    });
+  }
+
   $("file").addEventListener("change", (e) => {
     const files = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = "";
     addFiles(files);
   });
-
-  if ($("camera")) $("camera").onclick = () => $("cameraFile").click();
+  if ($("fileDocs")) {
+    $("fileDocs").addEventListener("change", (e) => {
+      const files = e.target.files ? Array.from(e.target.files) : [];
+      e.target.value = "";
+      addFiles(files);
+    });
+  }
   if ($("cameraFile")) {
     $("cameraFile").addEventListener("change", (e) => {
       const files = e.target.files ? Array.from(e.target.files) : [];
@@ -1398,7 +1571,7 @@
     }
     const snapshot = pendingAttachments.map((a) => ({ ...a }));
     const images = snapshot.filter((a) => a.kind === "image" && a.mediaId).map((a) => a.mediaId);
-    const documents = snapshot.filter((a) => a.kind === "pdf" || a.kind === "docx").map((a) => ({
+    const documents = snapshot.filter((a) => a.kind !== "image").map((a) => ({
       id: a.fileId || "",
       mediaId: a.mediaId || "",
       name: a.name,
@@ -1421,7 +1594,7 @@
 
     const t = typingBubble(
       documents.some((d) => d.kind === "pdf") ? "Reading your PDF" :
-      documents.some((d) => d.kind === "docx") ? "Reading your document" :
+      documents.length ? "Reading your document" :
       images.length ? "Looking at your image" : "Thinking"
     );
     const sendBtn = $("send");

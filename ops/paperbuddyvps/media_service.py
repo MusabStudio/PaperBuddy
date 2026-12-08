@@ -9,9 +9,17 @@ PORT = int(os.environ.get("PB_MEDIA_PORT", "8790"))
 MAX = 12 * 1024 * 1024
 ALLOWED = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
            "webp": "image/webp", "pdf": "application/pdf",
-           "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+           "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+           "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+           "xls": "application/vnd.ms-excel",
+           "csv": "text/csv",
+           "txt": "text/plain",
+           "md": "text/markdown",
+           "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+           "ppt": "application/vnd.ms-powerpoint"}
 DIRS = {"jpg": "images", "jpeg": "images", "png": "images", "webp": "images",
-        "pdf": "pdf", "docx": "docs"}
+        "pdf": "pdf", "docx": "docs", "xlsx": "docs", "xls": "docs",
+        "csv": "docs", "txt": "docs", "md": "docs", "pptx": "docs", "ppt": "docs"}
 
 ROOT.mkdir(parents=True, exist_ok=True)
 for sub in set(DIRS.values()):
