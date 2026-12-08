@@ -2138,6 +2138,13 @@ export default {
     if (res.status === 404 && shouldShowNotFound(url.pathname)) {
       return notFoundPage(req, env, url);
     }
+    const contentType = res.headers.get("content-type") || "";
+    if (contentType.includes("text/html") || url.pathname.endsWith("/sw.js")) {
+      const headers = new Headers(res.headers);
+      headers.set("cache-control", "no-store, max-age=0");
+      headers.set("pragma", "no-cache");
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+    }
     return res;
   },
 };

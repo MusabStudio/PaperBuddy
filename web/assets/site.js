@@ -537,7 +537,13 @@
     document.querySelectorAll('[data-more="install"]').forEach((b) => { b.hidden = true; });
   }
 
-  if ("serviceWorker" in navigator && !installStandalone()) {
+  if ("serviceWorker" in navigator) {
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (refreshing) return;
+      refreshing = true;
+      location.reload();
+    });
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     });

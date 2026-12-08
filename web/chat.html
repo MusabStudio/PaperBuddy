@@ -1511,12 +1511,47 @@
     }
 
     /* deeper greeting */
-    .c2-empty-greeting {
-      max-width: 600px;
-      padding: 30px 30px 26px;
-      background: rgba(255,255,255,.58);
-      border: 1px solid rgba(11,37,69,.08);
+    .c2-empty-greeting { max-width: 600px; }
+    .c2-flip { perspective: 1200px; width: 100%; cursor: pointer; outline: none; }
+    .c2-flip-inner {
+      display: grid;
+      transform-style: preserve-3d;
+      transition: transform .68s cubic-bezier(.2,.7,.2,1);
+    }
+    .c2-flip.flipped .c2-flip-inner { transform: rotateY(180deg); }
+    .c2-flip-face {
+      grid-area: 1 / 1;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      padding: 30px 30px 24px;
       border-radius: 22px;
+      background: rgba(255,255,255,.72);
+      border: 1px solid rgba(11,37,69,.08);
+      box-shadow: 0 16px 40px rgba(11,37,69,.08);
+    }
+    .c2-flip-back { transform: rotateY(180deg); }
+    .c2-flip-hint {
+      margin: 14px 0 0;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: #a46a1e;
+    }
+    .c2-flip:hover .c2-flip-face { border-color: rgba(255,183,3,.55); }
+    .c2-flip:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 24px; }
+    [data-theme="dark"] .c2-flip-face {
+      background: rgba(21,34,56,.82);
+      border-color: #24344f;
+      box-shadow: 0 16px 40px rgba(0,0,0,.25);
+    }
+    [data-theme="dark"] .c2-flip-hint { color: #ffd166; }
+    .c2-msgs.has-chat-bg .c2-empty.c2-empty-greeting {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      box-shadow: none;
+      backdrop-filter: none;
     }
     .c2-greeting-kicker {
       margin: 0 0 15px;
@@ -1556,11 +1591,11 @@
       line-height: 1.65;
     }
     [data-theme="dark"] .c2-empty-greeting h2 { color: #f2f2ef; }
-    [data-theme="dark"] .c2-empty-greeting { background: rgba(21,34,56,.58); border-color: #24344f; }
+    [data-theme="dark"] .c2-empty-greeting { background: transparent; border: 0; }
     [data-theme="dark"] .c2-greeting-kicker { color: #ffd166; }
     [data-theme="dark"] .c2-greeting-es { color: #ffd166; }
     @media (max-width: 560px) {
-      .c2-empty-greeting { padding: 24px 20px 20px; }
+      .c2-flip-face { padding: 24px 20px 20px; }
       .c2-empty-greeting h2 { font-size: 25px; }
       .c2-greeting-es { font-size: 14px; }
     }
@@ -1794,7 +1829,7 @@
   </div>
 
   <script src="assets/library.js"></script>
-  <script src="assets/site.js"></script>
+  <script src="assets/site.js?v=20261208e"></script>
   <script src="assets/glass.js"></script>
   <script src="assets/widget.js"></script>
   <script src="assets/premium.js"></script>
@@ -1804,6 +1839,6 @@
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
   <script src="assets/markdown.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
-  <script src="assets/chat2.js"></script>
+  <script src="assets/chat2.js?v=20261208e"></script>
 </body>
 </html>

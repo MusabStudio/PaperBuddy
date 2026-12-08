@@ -22,54 +22,57 @@
 
   const GREETINGS = {
     morning: [
-      "What deserves your clearest attention this morning, {name}?",
-      "What would you like to understand before noon, {name}?",
-      "What idea is quietly asking for you today, {name}?",
-      "\u00bfQu\u00e9 quieres comprender esta ma\u00f1ana, {name}?",
-      "What would you like to see more clearly, {name}?",
+      { es: "\u00bfQu\u00e9 merece tu atenci\u00f3n m\u00e1s clara esta ma\u00f1ana, {name}?", en: "What deserves your clearest attention this morning, {name}?" },
+      { es: "\u00bfQu\u00e9 te gustar\u00eda comprender antes del mediod\u00eda, {name}?", en: "What would you like to understand before noon, {name}?" },
+      { es: "\u00bfQu\u00e9 idea te est\u00e1 llamando en silencio hoy, {name}?", en: "What idea is quietly calling you today, {name}?" },
+      { es: "\u00bfQu\u00e9 te gustar\u00eda ver con m\u00e1s claridad, {name}?", en: "What would you like to see more clearly, {name}?" },
+      { es: "\u00bfQu\u00e9 pregunta merece tu paciencia esta ma\u00f1ana, {name}?", en: "What question deserves your patience this morning, {name}?" },
     ],
     afternoon: [
-      "What is worth your focus this afternoon, {name}?",
-      "What would you like to build, one thought at a time, {name}?",
-      "What question is worth sitting with today, {name}?",
-      "\u00bfQu\u00e9 te gustar\u00eda aprender esta tarde, {name}?",
-      "What are you willing to be patient with, {name}?",
+      { es: "\u00bfQu\u00e9 merece tu atenci\u00f3n esta tarde, {name}?", en: "What deserves your attention this afternoon, {name}?" },
+      { es: "\u00bfQu\u00e9 te gustar\u00eda construir, pensamiento a pensamiento, {name}?", en: "What would you like to build, one thought at a time, {name}?" },
+      { es: "\u00bfQu\u00e9 pregunta vale la pena sostener hoy, {name}?", en: "What question is worth sitting with today, {name}?" },
+      { es: "\u00bfQu\u00e9 te gustar\u00eda aprender esta tarde, {name}?", en: "What would you like to learn this afternoon, {name}?" },
+      { es: "\u00bfCon qu\u00e9 est\u00e1s dispuesto a tener paciencia, {name}?", en: "What are you willing to be patient with, {name}?" },
     ],
     evening: [
-      "What will you make of this evening, {name}?",
-      "What deserves your attention before the day closes, {name}?",
-      "What would you like to understand before tonight, {name}?",
-      "\u00bfQu\u00e9 quieres descubrir esta noche, {name}?",
-      "What are you ready to make sense of, {name}?",
+      { es: "\u00bfQu\u00e9 har\u00e1s con esta noche, {name}?", en: "What will you make of this evening, {name}?" },
+      { es: "\u00bfQu\u00e9 merece tu atenci\u00f3n antes de que termine el d\u00eda, {name}?", en: "What deserves your attention before the day closes, {name}?" },
+      { es: "\u00bfQu\u00e9 te gustar\u00eda comprender antes de esta noche, {name}?", en: "What would you like to understand before tonight, {name}?" },
+      { es: "\u00bfQu\u00e9 quieres descubrir esta noche, {name}?", en: "What do you want to discover tonight, {name}?" },
+      { es: "\u00bfQu\u00e9 est\u00e1s listo para comprender, {name}?", en: "What are you ready to make sense of, {name}?" },
     ],
     night: [
-      "What is still asking for your curiosity tonight, {name}?",
-      "What would you like to look back on and understand, {name}?",
-      "What are you willing to learn slowly, {name}?",
-      "\u00bfQu\u00e9 idea te gustar\u00eda llevar contigo, {name}?",
-      "What is the next honest question, {name}?",
+      { es: "\u00bfQu\u00e9 sigue pidiendo tu curiosidad esta noche, {name}?", en: "What is still asking for your curiosity tonight, {name}?" },
+      { es: "\u00bfQu\u00e9 te gustar\u00eda mirar atr\u00e1s y comprender, {name}?", en: "What would you like to look back on and understand, {name}?" },
+      { es: "\u00bfQu\u00e9 est\u00e1s dispuesto a aprender despacio, {name}?", en: "What are you willing to learn slowly, {name}?" },
+      { es: "\u00bfQu\u00e9 idea te gustar\u00eda llevar contigo, {name}?", en: "What idea would you like to carry with you, {name}?" },
+      { es: "\u00bfCu\u00e1l es la siguiente pregunta honesta, {name}?", en: "What is the next honest question, {name}?" },
     ],
   };
 
-  const GREETING_ES = [
-    "La curiosidad abre puertas.",
-    "Un paso a la vez.",
-    "Piensa, comprende, crea.",
-    "Aprender es mirar dos veces.",
-    "La calma tambi\u00e9n ense\u00f1a.",
-    "No hay prisa para entender.",
+  const SUBTITLES = [
+    { es: "La curiosidad abre puertas.", en: "Curiosity opens doors." },
+    { es: "Un paso a la vez.", en: "One step at a time." },
+    { es: "Piensa, comprende, crea.", en: "Think, understand, create." },
+    { es: "Aprender es mirar dos veces.", en: "Learning is looking twice." },
+    { es: "La calma tambi\u00e9n ense\u00f1a.", en: "Calm teaches too." },
+    { es: "No hay prisa para entender.", en: "There is no rush to understand." },
   ];
 
-  function greetingSentence() {
+  function greetingPair() {
     const raw = (window.AUTH && window.AUTH.user && window.AUTH.user.name) || "friend";
     const name = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : "friend";
     const hour = new Date().getHours();
     const pool = hour < 12 ? GREETINGS.morning : hour < 17 ? GREETINGS.afternoon : hour < 21 ? GREETINGS.evening : GREETINGS.night;
-    return pool[Math.floor(Math.random() * pool.length)].replace("{name}", name);
-  }
-
-  function greetingSubtitle() {
-    return GREETING_ES[Math.floor(Math.random() * GREETING_ES.length)];
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    const sub = SUBTITLES[Math.floor(Math.random() * SUBTITLES.length)];
+    return {
+      es: pick.es.replace("{name}", name),
+      en: pick.en.replace("{name}", name),
+      subEs: sub.es,
+      subEn: sub.en,
+    };
   }
 
   const titleEl = $("c2Title");
@@ -177,11 +180,24 @@
 
   function emptyHTML(first) {
     if (!first) {
+      const g = greetingPair();
       return `<div class="c2-empty c2-empty-greeting" id="empty">
-      <p class="c2-greeting-kicker">Studify &middot; a quiet place to think</p>
-      <h2>${escHTML(greetingSentence())}</h2>
-      <p class="c2-greeting-es">${escHTML(greetingSubtitle())}</p>
-      <p class="section-sub">Bring a question, a page, or a half-formed idea. We will take it one step at a time.</p>
+      <div class="c2-flip" id="greetingFlip" role="button" tabindex="0" aria-label="Flip greeting">
+        <div class="c2-flip-inner">
+          <div class="c2-flip-face c2-flip-front">
+            <p class="c2-greeting-kicker">Studify &middot; un lugar tranquilo para pensar</p>
+            <h2 lang="es">${escHTML(g.es)}</h2>
+            <p class="c2-greeting-es">${escHTML(g.subEs)}</p>
+            <p class="c2-flip-hint">Toca para leer en ingl&eacute;s</p>
+          </div>
+          <div class="c2-flip-face c2-flip-back">
+            <p class="c2-greeting-kicker">Studify &middot; a quiet place to think</p>
+            <h2 lang="en">${escHTML(g.en)}</h2>
+            <p class="c2-greeting-es">${escHTML(g.subEn)}</p>
+            <p class="c2-flip-hint">Tap to flip back</p>
+          </div>
+        </div>
+      </div>
     </div>`;
     }
     return `<div class="c2-empty" id="empty">
@@ -200,6 +216,17 @@
 
   function showEmpty() {
     msgs.innerHTML = emptyHTML(chatCount === 0);
+    const flip = $("greetingFlip");
+    if (flip) {
+      const toggle = () => flip.classList.toggle("flipped");
+      flip.addEventListener("click", toggle);
+      flip.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        }
+      });
+    }
     setTitle("New chat");
   }
 
