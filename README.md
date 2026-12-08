@@ -197,6 +197,8 @@ It also shares **one chat memory** across text and vision turns, including previ
 
 It remembers recent questions from your **previous chats** too. A new session can pick up where you left off — memory is scoped to your account.
 
+If a page or image contains several numbered questions, Studify lists what it can see and asks **which one to start with** instead of guessing or trying all of them. A follow-up like “solve question 7” keeps the image in context.
+
 ---
 
 ## See it
@@ -247,6 +249,7 @@ It remembers recent questions from your **previous chats** too. A new session ca
 | **AI practice** | Fresh 10 MCQ + 4 written sets for any group, written on demand |
 | **Studify chat** | Streaming text + vision tutoring, step-by-step method, LaTeX |
 | **Long-term memory** | Remembers recent questions from your previous chats, scoped to your account |
+| **Multi-question pages** | Lists visible question numbers and asks which one to start with; follow-ups keep the image |
 | **Explanation-first maths** | Defines symbols, states rules, shows every step and why, then checks |
 | **Attachments** | Up to 4 images/PDF/DOCX per message; paste, drag-drop, camera |
 | **PDF reading** | Extracted text + rendered page images + original PDF download |
@@ -533,6 +536,8 @@ docs/                       research, prompts and README assets
 - [x] Stable VPS media bridge with automatic registration
 - [x] Persistent cross-chat memory
 - [x] Explanation-first mathematics
+- [x] Multi-question page handling
+- [x] Visual follow-up memory
 - [x] Smoother streaming (cached KaTeX + batched paints)
 - [x] Smart auto-scroll that respects user scrolling
 - [ ] Sindh Board (BIEK) content
@@ -550,6 +555,8 @@ docs/                       research, prompts and README assets
 - **Document memory:** extracted PDF/DOCX text is kept in chat history so follow-up questions still work.
 - **Smooth streaming:** KaTeX results are cached, paints are batched with `requestAnimationFrame`, and scrolling is throttled to one update per paint.
 - **Persistent memory:** recent messages from the user's other chats are injected into the system prompt; the current chat stays in normal history.
+- **Visual follow-ups:** a text follow-up in an image chat reuses the latest image(s) in the vision request, so “solve question 7” still sees the page.
+- **Multi-question pages:** the model lists visible question numbers and asks which one to start with; it does not attempt every question or invent numbers.
 - **Smart auto-scroll:** the chat follows new tokens until you scroll up; it resumes following when you return to the bottom.
 
 ---
