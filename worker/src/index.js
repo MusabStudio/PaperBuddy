@@ -877,6 +877,7 @@ async function handleApi(req, env, url) {
     const action = String(body.action || "");
     const regenerate = !!body.regenerate;
     const think = !!body.think;
+    const curriculum = String(body.curriculum || "").trim();
     const rawImages = Array.isArray(body.images) ? body.images : (body.image ? [body.image] : []);
     const rawDocs = Array.isArray(body.documents) ? body.documents : [];
     const imageIds = [...new Set(rawImages.map((x) => String(x || "").replace(/[^\w.-]/g, "")).filter(Boolean))];
@@ -949,9 +950,11 @@ async function handleApi(req, env, url) {
     }
 
     const memory = await loadUserMemory(env, user.id, chatId);
+    const hasCurriculum = !!curriculum;
+    const curriculumBoard = /^(general|any|other)$/i.test(curriculum) ? "" : curriculum;
     const systemCtx = {
       mode: chat.mode,
-      board: chat.board,
+      board: hasCurriculum ? curriculumBoard : chat.board,
       klass: chat.klass,
       subject: chat.subject,
       chapter: chat.chapter,

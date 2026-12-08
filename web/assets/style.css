@@ -234,3 +234,73 @@ footer p { margin: 4px 0; }
   .hero { padding: 60px 20px 70px; }
   .section-head h2 { font-size: 28px; }
 }
+
+/* ---------- Studify home door ---------- */
+.studify-hero { padding: 64px 24px 84px; }
+.studify-hero h1 { font-size: clamp(34px, 6vw, 62px); }
+.hero-ask {
+  max-width: 720px; margin: 26px auto 0; padding: 12px;
+  background: rgba(255,255,255,.98); border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(4,18,38,.35);
+  color: var(--navy); text-align: left;
+}
+.hero-ask textarea {
+  width: 100%; border: 0; outline: 0; resize: none;
+  padding: 10px 12px; font: inherit; font-size: 16px; line-height: 1.5;
+  color: #10233f; background: transparent; min-height: 58px; max-height: 180px;
+}
+.hero-ask textarea::placeholder { color: #8794a8; }
+.hero-ask-row { display: flex; align-items: center; gap: 8px; padding: 4px 4px 0; flex-wrap: wrap; }
+.hero-think {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 38px; padding: 0 12px; border: 1px solid #d7e1f0; border-radius: 999px;
+  background: #f4f7fc; color: #4a5b73; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.hero-think:hover { background: #eaf1ff; color: #1d4f8c; }
+.hero-think.on { background: #eaf1ff; color: #1d4f8c; border-color: #bcd0ee; }
+.hero-curriculum {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 38px; padding: 0 10px 0 12px; border: 1px solid #d7e1f0; border-radius: 999px;
+  background: #f4f7fc; color: #4a5b73; font-size: 12px; font-weight: 600;
+}
+.hero-curriculum select {
+  border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 600;
+  color: #1d3f6b; outline: 0; cursor: pointer; max-width: 170px;
+}
+.hero-send {
+  margin-left: auto; width: 42px; height: 42px; flex: 0 0 auto;
+  display: grid; place-items: center; border: 0; border-radius: 999px;
+  background: linear-gradient(135deg, #ffc94d, #ffb703); color: #0b2545; cursor: pointer;
+  box-shadow: 0 8px 20px rgba(255,183,3,.35);
+}
+.hero-send:hover { transform: translateY(-1px); }
+.hero-samples { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 16px auto 0; max-width: 720px; }
+.hero-samples button {
+  border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12); color: #fff;
+  padding: 8px 14px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.hero-samples button:hover { background: rgba(255,255,255,.22); }
+.hero-alt { margin: 18px 0 34px; font-size: 14px; color: rgba(255,255,255,.85); }
+.hero-alt a { color: #ffd166; font-weight: 600; }
+.hero-alt span { margin: 0 8px; opacity: .6; }
+@media (max-width: 560px) {
+  .studify-hero { padding: 44px 16px 64px; }
+  .hero-ask { padding: 10px; border-radius: 18px; }
+  .hero-think span { display: none; }
+  .hero-curriculum-label { display: none; }
+  .hero-curriculum { padding: 0 8px; }
+  .hero-curriculum select { max-width: 120px; }
+}
+
+/* ---------- library -> Studify strip ---------- */
+.studify-strip {
+  margin: 22px 0 0; padding: 16px 20px; border-radius: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  background: linear-gradient(120deg, #eaf1ff, #f6f9ff); border: 1px solid #d8e4f8;
+}
+.studify-strip strong { display: block; color: #0b2545; font-size: 15px; }
+.studify-strip span { color: #51627a; font-size: 13px; }
+.studify-strip .btn { flex: 0 0 auto; }
+[data-theme="dark"] .studify-strip { background: linear-gradient(120deg, #122238, #101a2b); border-color: #243a58; }
+[data-theme="dark"] .studify-strip strong { color: #e6efff; }
+[data-theme="dark"] .studify-strip span { color: #9fb0c8; }

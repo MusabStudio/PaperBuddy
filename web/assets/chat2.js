@@ -15,6 +15,7 @@
   let chatImageCount = 0;
   let thinkMode = false;
   let focusMode = false;
+  let curriculum = "General";
   let imagesScope = "chat";
   let viewerMedia = "";
 
@@ -696,7 +697,10 @@
   }
 
   /* ---------- context ---------- */
-  function readContext() { context = {}; }
+  function readContext() {
+    const board = curriculum && !/^(general|any|other)$/i.test(curriculum) ? curriculum : "";
+    context = board ? { board } : {};
+  }
   async function pushContext() {}
 
   /* ---------- chats ---------- */
@@ -1273,7 +1277,7 @@
         headers: { "content-type": "application/json" },
         credentials: "same-origin",
         signal: ac.signal,
-        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, images, documents, think: thinkMode }),
+        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, images, documents, think: thinkMode, curriculum }),
       });
 
       const ctype = res.headers.get("content-type") || "";
@@ -1518,6 +1522,25 @@
     }
   });
 
+  /* ---------- curriculum ---------- */
+  const CURRICULUM_KEY = "pb_curriculum";
+  try { curriculum = localStorage.getItem(CURRICULUM_KEY) || "General"; } catch {}
+
+  function applyCurriculum() {
+    const sel = $("curriculumSelect");
+    if (!sel) return;
+    if ([...sel.options].some((o) => o.value === curriculum)) sel.value = curriculum;
+  }
+
+  const curriculumSelect = $("curriculumSelect");
+  if (curriculumSelect) {
+    applyCurriculum();
+    curriculumSelect.onchange = () => {
+      curriculum = curriculumSelect.value || "General";
+      try { localStorage.setItem(CURRICULUM_KEY, curriculum); } catch {}
+    };
+  }
+
   document.addEventListener("pb:auth", (e) => paintUser(e.detail && e.detail.user));
   paintUser(window.AUTH && window.AUTH.user);
 
@@ -1582,6 +1605,19 @@
     });
   }
 
+  /* ---------- pending question from the home page ---------- */
+  function takePendingAsk() {
+    try {
+      const raw = sessionStorage.getItem("pb_pending_ask");
+      if (!raw) return null;
+      sessionStorage.removeItem("pb_pending_ask");
+      const p = JSON.parse(raw);
+      if (!p || !p.text) return null;
+      if (p.at && Date.now() - p.at > 10 * 60 * 1000) return null;
+      return p;
+    } catch { return null; }
+  }
+
   /* ---------- boot ---------- */
   (async () => {
     try {
@@ -1594,5 +1630,22 @@
       paintUser(me.user);
     } catch { return; }
     await loadList();
+
+    const pending = takePendingAsk();
+    if (pending) {
+      if (pending.curriculum) {
+        curriculum = pending.curriculum;
+        try { localStorage.setItem(CURRICULUM_KEY, curriculum); } catch {}
+        applyCurriculum();
+      }
+      if (pending.think) {
+        thinkMode = true;
+        try { localStorage.setItem(THINK_KEY, "1"); } catch {}
+        applyThink();
+      }
+      const input = $("input");
+      if (input) input.value = pending.text;
+      setTimeout(() => send(pending.text), 120);
+    }
   })();
 })();

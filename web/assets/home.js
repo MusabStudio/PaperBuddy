@@ -208,7 +208,7 @@
   const q = document.getElementById("quote");
   let i = 0;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!reduce) {
+  if (q && !reduce) {
     setInterval(() => {
       q.style.opacity = 0;
       setTimeout(() => { i = (i + 1) % QUOTES.length; q.textContent = QUOTES[i]; q.style.opacity = 1; }, 400);

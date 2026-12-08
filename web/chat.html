@@ -1366,19 +1366,33 @@
       .think-btn { width: 36px; padding: 0; justify-content: center; }
     }
 
+
+    /* curriculum chip */
+    .c2-curriculum {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px;
+      background: #fff; color: var(--muted); font-size: 12px; font-weight: 600;
+    }
+    .c2-curriculum select {
+      flex: 1 1 auto; min-width: 0; border: 0; background: transparent;
+      font: inherit; font-size: 12.5px; font-weight: 600; color: #1d3f6b;
+      outline: 0; cursor: pointer;
+    }
+    [data-theme="dark"] .c2-curriculum { background: #101a2b; border-color: #23344e; color: #9fb0c8; }
+    [data-theme="dark"] .c2-curriculum select { color: #cfe0ff; }
 </style>
 </head>
 <body class="chat-page">
   <header class="topbar">
     <a class="brand" href="index.html"><span class="logo">Z</span><div><div class="brand-title">PaperBuddy</div><div class="brand-sub">Studify AI assistant</div></div></a>
     <nav>
-      <a href="index.html">Home</a>
+      <a href="index.html">Studify</a>
       <a href="groups.html">Groups</a>
       <a href="library.html">Library</a>
       <a href="gallery.html">Gallery</a>
       <a href="practice.html">Practice</a>
       <a href="flashcards.html">Flashcards</a>
-      <a href="chat.html" class="active">Studify</a>
+      <a href="chat.html" class="active">Chat</a>
       <a href="about.html">About</a>
       <a class="wa-link" href="https://chat.whatsapp.com/IhXFPVTkwYl7p7kAQwhUQz" target="_blank" rel="noopener">Join on WhatsApp</a>
       <span id="auth-slot"></span>
@@ -1403,6 +1417,19 @@
       <button class="c2-new" id="newChat" type="button">
         <span class="c2-plus">+</span><span>New chat</span>
       </button>
+      <label class="c2-curriculum" title="Curriculum for your questions">
+        <span>Curriculum</span>
+        <select id="curriculumSelect" aria-label="Curriculum">
+          <option value="General">General / any</option>
+          <option value="ZUEB">ZUEB (Ziauddin)</option>
+          <option value="BIEK">BIEK (Sindh Board)</option>
+          <option value="CBSE">CBSE</option>
+          <option value="IGCSE">IGCSE</option>
+          <option value="IB">IB</option>
+          <option value="AP">AP</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
 
       <div class="c2-search-wrap">
         <span class="c2-search-icon" aria-hidden="true">⌕</span>
