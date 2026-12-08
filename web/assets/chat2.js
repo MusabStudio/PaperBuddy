@@ -1988,7 +1988,6 @@
   const chatShell = document.querySelector(".c2");
   const sideEl = $("side");
   const sidebarToggle = $("sidebarToggle");
-  const brandRow = document.querySelector(".c2-brand-row");
   const SIDEBAR_KEY = "pb_sidebar_pinned_v2";
   let sidebarPinned = false;
   let peekTimer = null;
@@ -2003,10 +2002,8 @@
       return;
     }
     chatShell.classList.toggle("sidebar-collapsed", !sidebarPinned);
-    if (sidebarPinned) {
-      clearTimeout(peekTimer);
-      chatShell.classList.remove("sidebar-peek");
-    }
+    clearTimeout(peekTimer);
+    chatShell.classList.remove("sidebar-peek");
     if (sidebarToggle) {
       sidebarToggle.setAttribute("aria-expanded", String(sidebarPinned));
       sidebarToggle.title = sidebarPinned ? "Collapse sidebar" : "Expand sidebar";
@@ -2018,7 +2015,6 @@
     sidebarHover = true;
     clearTimeout(peekTimer);
     chatShell.classList.add("sidebar-peek");
-    if (brandRow) brandRow.title = "Click to keep the sidebar open";
   }
   function peekOff() {
     if (!chatDesktop() || sidebarPinned || !chatShell) return;
@@ -2027,7 +2023,6 @@
     peekTimer = setTimeout(() => {
       if (sidebarHover || sidebarPinned) return;
       chatShell.classList.remove("sidebar-peek");
-      if (brandRow) brandRow.removeAttribute("title");
     }, 200);
   }
   if (chatShell && sidebarToggle) {
@@ -2042,15 +2037,6 @@
     if (sideEl) {
       sideEl.addEventListener("mouseenter", peekOn);
       sideEl.addEventListener("mouseleave", peekOff);
-    }
-    if (brandRow) {
-      brandRow.addEventListener("click", () => {
-        if (!chatDesktop() || sidebarPinned) return;
-        if (!chatShell.classList.contains("sidebar-peek")) return;
-        sidebarPinned = true;
-        try { localStorage.setItem(SIDEBAR_KEY, "1"); } catch {}
-        applySidebar();
-      });
     }
     window.addEventListener("resize", applySidebar);
     document.addEventListener("keydown", (e) => {
