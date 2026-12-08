@@ -22,40 +22,54 @@
 
   const GREETINGS = {
     morning: [
-      "What's your plan for this morning, {name}?",
-      "What are you studying before class, {name}?",
-      "What are you revising in the morning, {name}?",
-      "What's first on your study list today, {name}?",
-      "What are you working through before lunch, {name}?",
+      "What deserves your clearest attention this morning, {name}?",
+      "What would you like to understand before noon, {name}?",
+      "What idea is quietly asking for you today, {name}?",
+      "\u00bfQu\u00e9 quieres comprender esta ma\u00f1ana, {name}?",
+      "What would you like to see more clearly, {name}?",
     ],
     afternoon: [
-      "What's your plan for this afternoon, {name}?",
-      "What are you practising after school, {name}?",
-      "What are you working on during your break, {name}?",
-      "What are you revising after lunch, {name}?",
-      "What's next on your list this afternoon, {name}?",
+      "What is worth your focus this afternoon, {name}?",
+      "What would you like to build, one thought at a time, {name}?",
+      "What question is worth sitting with today, {name}?",
+      "\u00bfQu\u00e9 te gustar\u00eda aprender esta tarde, {name}?",
+      "What are you willing to be patient with, {name}?",
     ],
     evening: [
-      "What's your plan for this evening, {name}?",
-      "What are you studying before dinner, {name}?",
-      "What are you revising after dinner, {name}?",
-      "What are you working on tonight, {name}?",
-      "What's your goal for this study session, {name}?",
+      "What will you make of this evening, {name}?",
+      "What deserves your attention before the day closes, {name}?",
+      "What would you like to understand before tonight, {name}?",
+      "\u00bfQu\u00e9 quieres descubrir esta noche, {name}?",
+      "What are you ready to make sense of, {name}?",
     ],
     night: [
-      "What are you revising before bed, {name}?",
-      "What's your plan for the rest of the night, {name}?",
-      "What are you working through at this hour, {name}?",
-      "What are you preparing for tomorrow, {name}?",
-      "What's on your mind for tonight, {name}?",
+      "What is still asking for your curiosity tonight, {name}?",
+      "What would you like to look back on and understand, {name}?",
+      "What are you willing to learn slowly, {name}?",
+      "\u00bfQu\u00e9 idea te gustar\u00eda llevar contigo, {name}?",
+      "What is the next honest question, {name}?",
     ],
   };
 
+  const GREETING_ES = [
+    "La curiosidad abre puertas.",
+    "Un paso a la vez.",
+    "Piensa, comprende, crea.",
+    "Aprender es mirar dos veces.",
+    "La calma tambi\u00e9n ense\u00f1a.",
+    "No hay prisa para entender.",
+  ];
+
   function greetingSentence() {
-    const name = (window.AUTH && window.AUTH.user && window.AUTH.user.name) || "there";
+    const raw = (window.AUTH && window.AUTH.user && window.AUTH.user.name) || "friend";
+    const name = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : "friend";
     const hour = new Date().getHours();
     const pool = hour < 12 ? GREETINGS.morning : hour < 17 ? GREETINGS.afternoon : hour < 21 ? GREETINGS.evening : GREETINGS.night;
     return pool[Math.floor(Math.random() * pool.length)].replace("{name}", name);
+  }
+
+  function greetingSubtitle() {
+    return GREETING_ES[Math.floor(Math.random() * GREETING_ES.length)];
   }
 
   const titleEl = $("c2Title");
@@ -164,9 +178,10 @@
   function emptyHTML(first) {
     if (!first) {
       return `<div class="c2-empty c2-empty-greeting" id="empty">
-      <div class="c2-mark">Z</div>
+      <p class="c2-greeting-kicker">Studify &middot; a quiet place to think</p>
       <h2>${escHTML(greetingSentence())}</h2>
-      <p class="section-sub">Ask anything - a question, a photo, or a page from your book.</p>
+      <p class="c2-greeting-es">${escHTML(greetingSubtitle())}</p>
+      <p class="section-sub">Bring a question, a page, or a half-formed idea. We will take it one step at a time.</p>
     </div>`;
     }
     return `<div class="c2-empty" id="empty">
