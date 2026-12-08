@@ -124,16 +124,21 @@
     if (m) m.classList.remove("show");
   }
 
+  const FEATURED_FRAME = "frame-featured-ayesha";
   function avatarMarkup(user, extraClass) {
     const avatar = user && /^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.avatar || "")) ? user.avatar : "";
     const media = user && /^media:[\w.-]+$/.test(String(user.avatar || "")) ? String(user.avatar).slice(6) : "";
-    const frame = user && /^frame-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.frame || "")) ? user.frame : "";
+    const featured = !!user && user.featuredRose === true;
+    let frame = user && (/^frame-(0[1-9]|[1-3][0-9]|40)$/.test(String(user.frame || "")) || String(user.frame || "") === FEATURED_FRAME) ? user.frame : "";
+    if (frame === "frame-26") frame = featured ? FEATURED_FRAME : "";
+    if (frame === FEATURED_FRAME && !featured) frame = "";
     const initial = esc(((user && user.name ? user.name[0] : "S") || "S").toUpperCase());
     const src = media ? "/api/media/" + media : avatar ? "/assets/avatars/" + avatar + ".png" : "";
-    const deco = frame ? "/assets/decorations/deco-" + frame.slice(6) + ".png" : "";
+    const decoId = frame === FEATURED_FRAME ? "26" : frame ? frame.slice(6) : "";
+    const deco = decoId ? "/assets/decorations/deco-" + decoId + ".png" : "";
     const img = src ? `<img class="avatar-img" src="${src}" alt="">` : `<span class="avatar-fallback">${initial}</span>`;
     const overlay = deco ? `<img class="avatar-deco" src="${deco}" alt="">` : "";
-    const cls = "avatar-frame" + (extraClass ? " " + extraClass : "");
+    const cls = "avatar-frame" + (frame === FEATURED_FRAME ? " frame-featured-ayesha" : "") + (extraClass ? " " + extraClass : "");
     return `<span class="${cls}">${img}${overlay}</span>`;
   }
 

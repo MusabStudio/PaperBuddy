@@ -64,6 +64,15 @@
     "Starry Eyed",
     "Sakura Warrior"
   ];
+  const FEATURED_FRAME = "frame-featured-ayesha";
+  function isFeatured(user) {
+    return !!user && user.featuredRose === true;
+  }
+  function frameAssets(id) {
+    if (id === FEATURED_FRAME) return { thumb: "26", deco: "26" };
+    const n = String(id || "").slice(6);
+    return { thumb: n, deco: n };
+  }
 
   function avatarSrc(user) {
     if (user && /^media:[\w.-]+$/.test(String(user.avatar || ""))) {
@@ -76,8 +85,10 @@
 
   function framePreview(user, id) {
     const src = avatarSrc(user);
-    const thumb = id ? `/assets/decorations/thumb-${id.slice(6)}.png` : "";
-    return `<span class="avatar-frame"><img class="avatar-img" src="${src}" alt="">${thumb ? `<img class="avatar-deco" src="${thumb}" alt="">` : ""}</span>`;
+    const assets = frameAssets(id);
+    const thumb = id ? `/assets/decorations/thumb-${assets.thumb}.png` : "";
+    const cls = "avatar-frame" + (id === FEATURED_FRAME ? " frame-featured-ayesha" : "");
+    return `<span class="${cls}"><img class="avatar-img" src="${src}" alt="">${thumb ? `<img class="avatar-deco" src="${thumb}" alt="">` : ""}</span>`;
   }
 
   function renderCustomize(user) {
@@ -100,14 +111,26 @@
       </button>`).join("");
     const customBtn = grid.querySelector("#customAvatarBtn");
     if (customBtn) customBtn.onclick = () => $("customAvatarFile").click();
-    frames.innerHTML = `
+    const featured = isFeatured(user);
+    const featuredCard = featured ? `
+      <button class="frame-option featured${user.frame === FEATURED_FRAME ? " on" : ""}" data-frame="${FEATURED_FRAME}" type="button" title="Ring of Roses Blue - featured decoration">
+        <span class="frame-featured-badge">Featured</span>
+        ${framePreview(user, FEATURED_FRAME)}<small>Ring of Roses Blue</small>
+      </button>` : "";
+    const generalFrames = FRAMES.filter((id) => id !== "frame-26");
+    frames.innerHTML = featuredCard + `
       <button class="frame-option${!user.frame ? " on" : ""}" data-frame="" type="button">
         ${framePreview(user, "")}<small>None</small>
       </button>` +
-      FRAMES.map((id, i) => `
+      generalFrames.map((id) => {
+        const i = FRAMES.indexOf(id);
+        return `
       <button class="frame-option${user.frame === id ? " on" : ""}" data-frame="${id}" type="button" title="${FRAME_NAMES[i]}">
         ${framePreview(user, id)}<small>${FRAME_NAMES[i]}</small>
-      </button>`).join("");
+      </button>`;
+      }).join("");
+    const featuredNote = $("featuredNote");
+    if (featuredNote) featuredNote.hidden = !featured;
 
     grid.querySelectorAll("[data-avatar]").forEach((b) => {
       b.onclick = () => saveProfile({ avatar: b.dataset.avatar });
@@ -118,7 +141,7 @@
       const deco = b.querySelector(".avatar-deco");
       if (!id || !deco) return;
       const thumb = deco.getAttribute("src");
-      b.addEventListener("mouseenter", () => { deco.src = `/assets/decorations/deco-${id.slice(6)}.png`; });
+      b.addEventListener("mouseenter", () => { deco.src = `/assets/decorations/deco-${frameAssets(id).deco}.png`; });
       b.addEventListener("mouseleave", () => { deco.src = thumb; });
     });
     frames.querySelectorAll("[data-frame]").forEach((b) => {

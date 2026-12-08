@@ -278,6 +278,26 @@ async function currentUser(req, env) {
   return row || null;
 }
 
+const FEATURED_FRAME = "frame-featured-ayesha";
+// Exclusive decoration: one allowlisted account. Use the account id rather
+// than an email so the public source does not expose personal details.
+const FEATURED_USER_IDS = new Set([
+  "e9988ac5-0b7d-4721-933a-8ccde6851ba7",
+]);
+function isFeaturedUser(user) {
+  return !!user && FEATURED_USER_IDS.has(String(user.id || "").trim());
+}
+function normalizeFrame(user, frame) {
+  const f = String(frame || "");
+  if (!f) return "";
+  if (f === "frame-26" || f === FEATURED_FRAME) {
+    if (!isFeaturedUser(user)) return "";
+    return FEATURED_FRAME;
+  }
+  if (/^frame-(0[1-9]|[1-3][0-9]|40)$/.test(f)) return f;
+  return "";
+}
+
 function sessionCookie(token, maxAge = 60 * 60 * 24 * 30) {
   return `zueb_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
@@ -1501,9 +1521,10 @@ async function handleApi(req, env, url) {
     if (!user) return bad("Sign in.", 401);
     const body = await req.json().catch(() => ({}));
     const avatar = String(body.avatar || "");
-    const frame = String(body.frame || "");
+    const rawFrame = String(body.frame || "");
     if (avatar && !/^avatar-(0[1-9]|[1-3][0-9]|40)$/.test(avatar) && !/^media:[\w.-]+$/.test(avatar)) return bad("Unknown avatar.", 400);
-    if (frame && !/^frame-(0[1-9]|[1-3][0-9]|40)$/.test(frame)) return bad("Unknown frame.", 400);
+    const frame = normalizeFrame(user, rawFrame);
+    if (rawFrame && frame !== rawFrame) return bad("Unknown frame.", 400);
     await env.DB.prepare("UPDATE users SET avatar = ?, frame = ? WHERE id = ?")
       .bind(avatar, frame, user.id).run();
     return json({ ok: true, avatar, frame });
@@ -1526,7 +1547,13 @@ async function handleApi(req, env, url) {
     ).bind(user.id).all();
 
     return json({
-      user: { name: user.name, email: user.email, avatar: user.avatar || "", frame: user.frame || "" },
+      user: {
+        name: user.name,
+        email: user.email,
+        avatar: user.avatar || "",
+        frame: normalizeFrame(user, user.frame),
+        featuredRose: isFeaturedUser(user),
+      },
       attempts,
       streak,
       weak: weakRows.results || [],
