@@ -247,6 +247,8 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **PDF viewer** | Full-screen reading, page navigation, download |
 | **Practice** | Section A MCQs plus Section B/C written questions, checked one by one |
 | **AI practice** | Fresh 10 MCQ + 4 written sets for any group, written on demand |
+| **Studify front door** | The home page is a chat composer; the library and practice are one click away |
+| **Curriculum aware** | General by default, or ZUEB, BIEK, CBSE, IGCSE, IB, AP |
 | **Studify chat** | Streaming text + vision tutoring, step-by-step method, LaTeX |
 | **Think mode** | One-tap deeper answer: every symbol defined, every step explained, then checked |
 | **Focus mode** | Hides the site header and expands chat to the full viewport; Esc exits |
@@ -268,6 +270,24 @@ If a page or image contains several numbered questions, Studify lists what it ca
 **Boards:** ZUEB (Ziauddin) live; Sindh Board Karachi (BIEK) being added. The board layer is data-driven, so a new board is one object in `web/assets/boards.js`.
 
 ---
+
+## Front door and navigation
+
+`/` is Studify. A student can type a question, pick a starter or attach a file before they ever see a paper catalogue. The paper library, practice, flashcards and formula sheet stay one click away, and the library and paper pages link back into chat.
+
+```mermaid
+flowchart LR
+    H[/" / <br/>Studify composer"/] --> C[Chat<br/>streamed answer]
+    H -.-> L[Library<br/>papers and PDFs]
+    H -.-> P[Practice<br/>MCQs, written, flashcards]
+    L --> A[Ask Studify<br/>about this paper]
+    A --> C
+```
+
+- **One primary action:** the home page asks a question, not "pick a board first".
+- **Curriculum is a mode, not a wall:** the composer defaults to **General** and offers ZUEB, BIEK, CBSE, IGCSE, IB and AP. The choice is sent with each message, so it can change between questions.
+- **The handoff is small:** the home composer stores the question and opens chat, which sends it automatically. If the student is not signed in, the question is kept through sign-in.
+- **Discoverability:** every page keeps Library and Practice in the top bar; the library and paper pages add an **Ask Studify** strip.
 
 ## Architecture
 
@@ -298,10 +318,10 @@ sequenceDiagram
     participant M as PaperBuddy VPS
     participant AI as AI provider
 
-    U->>W: text + up to 4 files
+    U->>W: text + up to 4 files + curriculum
     W->>DB: save message, images, documents
     W->>M: fetch images / PDF pages
-    W->>AI: system rules + chat memory + images + document text
+    W->>AI: system rules + curriculum + chat memory + images + document text
     AI-->>W: token stream
     W-->>U: SSE stream (text, maths, steps)
     W->>DB: save assistant reply and title
@@ -562,6 +582,8 @@ docs/                       research, prompts and README assets
 - [x] Smoother streaming (cached KaTeX + batched paints)
 - [x] Smart auto-scroll that respects user scrolling
 - [x] Automatic continuation for long answers
+- [x] Chat-first home page with library and practice one click away
+- [x] Curriculum selector (General, ZUEB, BIEK, CBSE, IGCSE, IB, AP)
 - [x] Fast normal answers and one-tap Think mode
 - [x] Focus mode that hides the header and expands chat
 - [x] Scrollable sidebar chat list
@@ -584,6 +606,8 @@ docs/                       research, prompts and README assets
 - **Visual follow-ups:** a text follow-up in an image chat reuses the latest image(s) in the vision request, so “solve question 7” still sees the page.
 - **Multi-question pages:** the model lists visible question numbers and asks which one to start with; it does not attempt every question or invent numbers.
 - **Smart auto-scroll:** the chat follows new tokens until you scroll up; it resumes following when you return to the bottom.
+- **Front door:** the home page is a Studify composer, not a paper catalogue. The question is handed to chat through a short-lived pending-ask record, so the student lands in the conversation they meant to start.
+- **Curriculum aware, not locked:** each message carries a `curriculum` value. General mode uses international terminology; a board selection injects that board into the system prompt and keeps the paper library one click away.
 - **Two answer budgets:** normal mode uses a 1,800-token budget with no continuation; Think mode uses 4,096 tokens plus up to two continuation rounds. The same `think` flag drives the prompt and the token budget.
 - **Focus layout:** `body.focus-mode` hides `.topbar`, sets `--topbar-h: 0px`, and gives the chat `100dvh`; the composer and Focus button stay reachable.
 - **Sidebar scrolling:** the chat list is a flex child with `min-height: 0`, `overflow-y: auto`, and content-sized grid rows, so long histories scroll instead of clipping each row.
