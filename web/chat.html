@@ -1062,7 +1062,7 @@
 
 
     /* ===== collapsible sidebar ===== */
-    .c2 { position: relative; transition: grid-template-columns .2s ease; }
+    .c2 { position: relative; transition: grid-template-columns .2s cubic-bezier(.2,.7,.2,1); }
     .c2-side {
       transition: opacity .2s ease, transform .2s ease;
       will-change: opacity, transform;
@@ -1110,14 +1110,16 @@
       body.chat-page .c2.sidebar-collapsed .c2-side {
         position: relative; left: auto; top: auto; bottom: auto; width: auto; height: 100%;
         opacity: 0; visibility: hidden; pointer-events: none; min-width: 0; overflow: hidden;
-        transition: opacity .16s ease, visibility 0s linear .16s;
+        transform: scale(.92) translateY(12px); transform-origin: top left;
+        transition: opacity .16s ease, transform .2s cubic-bezier(.2,.7,.2,1), visibility 0s linear .2s;
       }
       body.chat-page .c2.sidebar-collapsed.sidebar-peek {
         grid-template-columns: 300px minmax(0, 1fr);
       }
       body.chat-page .c2.sidebar-collapsed.sidebar-peek .c2-side {
         opacity: 1; visibility: visible; pointer-events: auto;
-        transition: opacity .16s ease, visibility 0s;
+        transform: none;
+        transition: opacity .16s ease, transform .2s cubic-bezier(.2,.7,.2,1), visibility 0s;
       }
     }
     @media (max-width: 860px) {
@@ -2137,7 +2139,7 @@
   </div>
 
   <script src="assets/library.js"></script>
-  <script src="assets/site.js?v=20261208x"></script>
+  <script src="assets/site.js?v=20261208z"></script>
   <script src="assets/glass.js"></script>
   <script src="assets/widget.js"></script>
   <script src="assets/premium.js"></script>
@@ -2149,6 +2151,6 @@
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="assets/chat2.js?v=20261208x"></script>
+  <script src="assets/chat2.js?v=20261208z"></script>
 </body>
 </html>
