@@ -13,6 +13,8 @@
   let streamPaintBubble = null;
   let currentImages = [];
   let chatImageCount = 0;
+  let thinkMode = false;
+  let focusMode = false;
   let imagesScope = "chat";
   let viewerMedia = "";
 
@@ -1271,7 +1273,7 @@
         headers: { "content-type": "application/json" },
         credentials: "same-origin",
         signal: ac.signal,
-        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, images, documents }),
+        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, images, documents, think: thinkMode }),
       });
 
       const ctype = res.headers.get("content-type") || "";
@@ -1460,6 +1462,61 @@
       recentsToggle.setAttribute("aria-expanded", String(!collapsed));
     };
   }
+
+  /* ---------- Think + Focus controls ---------- */
+  const THINK_KEY = "pb_think_mode";
+  const FOCUS_KEY = "pb_focus_mode";
+  try { thinkMode = localStorage.getItem(THINK_KEY) === "1"; } catch {}
+  try { focusMode = localStorage.getItem(FOCUS_KEY) === "1"; } catch {}
+
+  function applyThink() {
+    const btn = $("thinkBtn");
+    if (!btn) return;
+    btn.classList.toggle("on", thinkMode);
+    btn.setAttribute("aria-pressed", String(thinkMode));
+    btn.title = thinkMode ? "Think mode on - deeper answer" : "Think: deeper, step-by-step answer";
+    btn.setAttribute("aria-label", btn.title);
+  }
+
+  function applyFocus() {
+    document.body.classList.toggle("focus-mode", focusMode);
+    const btn = $("focusBtn");
+    if (btn) {
+      btn.classList.toggle("on", focusMode);
+      btn.setAttribute("aria-pressed", String(focusMode));
+      btn.title = focusMode ? "Exit focus mode" : "Focus mode";
+      btn.setAttribute("aria-label", btn.title);
+    }
+    setTimeout(() => { try { scroll(true); } catch {} }, 80);
+  }
+
+  const thinkBtn = $("thinkBtn");
+  if (thinkBtn) {
+    applyThink();
+    thinkBtn.onclick = () => {
+      thinkMode = !thinkMode;
+      try { localStorage.setItem(THINK_KEY, thinkMode ? "1" : "0"); } catch {}
+      applyThink();
+    };
+  }
+
+  const focusBtn = $("focusBtn");
+  if (focusBtn) {
+    applyFocus();
+    focusBtn.onclick = () => {
+      focusMode = !focusMode;
+      try { localStorage.setItem(FOCUS_KEY, focusMode ? "1" : "0"); } catch {}
+      applyFocus();
+    };
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && focusMode) {
+      focusMode = false;
+      try { localStorage.setItem(FOCUS_KEY, "0"); } catch {}
+      applyFocus();
+    }
+  });
 
   document.addEventListener("pb:auth", (e) => paintUser(e.detail && e.detail.user));
   paintUser(window.AUTH && window.AUTH.user);

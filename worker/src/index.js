@@ -876,6 +876,7 @@ async function handleApi(req, env, url) {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
     const regenerate = !!body.regenerate;
+    const think = !!body.think;
     const rawImages = Array.isArray(body.images) ? body.images : (body.image ? [body.image] : []);
     const rawDocs = Array.isArray(body.documents) ? body.documents : [];
     const imageIds = [...new Set(rawImages.map((x) => String(x || "").replace(/[^\w.-]/g, "")).filter(Boolean))];
@@ -957,7 +958,10 @@ async function handleApi(req, env, url) {
       action,
       memory,
       student: user.name,
+      think,
     };
+    const maxOut = think ? 4096 : 1800;
+    const maxRounds = think ? 2 : 0;
 
     if (!visionIds.length && looksLikeVisualFollowUp(userText)) {
       const recent = await env.DB.prepare(
@@ -1039,7 +1043,7 @@ async function handleApi(req, env, url) {
         },
         body: JSON.stringify({
           model: visionModel,
-          max_tokens: 4096,
+          max_tokens: maxOut,
           temperature: 0.2,
           stream,
           messages,
@@ -1067,7 +1071,7 @@ async function handleApi(req, env, url) {
             while (current && current.ok && current.body) {
               const result = await readUpstream(current, (d) => { full += d; send({ t: d }); });
               finish = result.finish;
-              if (finish !== "length" || rounds >= 2) break;
+              if (finish !== "length" || rounds >= maxRounds) break;
               rounds++;
               const contMessages = [
                 ...visionMessages,
@@ -1095,7 +1099,7 @@ async function handleApi(req, env, url) {
               send({ t: full });
             }
             if (finish === "length") {
-              const notice = '\n\n[Answer limit reached. Ask "continue" for the rest.]';
+              const notice = think ? '\n\n[Answer limit reached. Ask "continue" for the rest.]' : '\n\n[That is the short version. Turn on Think for a deeper explanation.]';
               full += notice;
               send({ t: notice });
             }
@@ -1144,7 +1148,7 @@ async function handleApi(req, env, url) {
         model,
         messages: [{ role: "system", content: system }, ...prior],
         temperature: chat.mode === "general" ? 0.6 : 0.4,
-        max_tokens: 4096,
+        max_tokens: maxOut,
         stream: true,
       }),
     }).catch(() => null);
@@ -1152,7 +1156,7 @@ async function handleApi(req, env, url) {
     // fallback: no streaming
     if (!upstream || !upstream.ok || !upstream.body) {
       try {
-        const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: 4096, temperature: 0.4 });
+        const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: maxOut, temperature: 0.4 });
         const id = crypto.randomUUID();
         const title = chat.title === "New chat" ? shortChatTitle(userText) : chat.title;
         await env.DB.prepare("INSERT INTO chat_messages (id,chat_id,role,content,meta,created_at) VALUES (?,?,?,?,?,?)")
@@ -1178,7 +1182,7 @@ async function handleApi(req, env, url) {
         while (current && current.ok && current.body) {
           const result = await readUpstream(current, (d) => { full += d; send({ t: d }); });
           finish = result.finish;
-          if (finish !== "length" || rounds >= 2) break;
+          if (finish !== "length" || rounds >= maxRounds) break;
           rounds++;
           const contMessages = [
             ...chatMessages,
@@ -1196,7 +1200,7 @@ async function handleApi(req, env, url) {
               model,
               messages: contMessages,
               temperature: chat.mode === "general" ? 0.6 : 0.4,
-              max_tokens: 4096,
+              max_tokens: maxOut,
               stream: true,
             }),
           }).catch(() => null);
@@ -1204,7 +1208,7 @@ async function handleApi(req, env, url) {
 
         if (!full) {
           try {
-            const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: 4096, temperature: 0.4 });
+            const out = await callAI(env, [{ role: "system", content: system }, ...prior], { maxTokens: maxOut, temperature: 0.4 });
             if (out && out.trim()) {
               full = out.trim();
               send({ t: full });
@@ -1216,7 +1220,7 @@ async function handleApi(req, env, url) {
           send({ t: full });
         }
         if (finish === "length") {
-          const notice = '\n\n[Answer limit reached. Ask "continue" for the rest.]';
+          const notice = think ? '\n\n[Answer limit reached. Ask "continue" for the rest.]' : '\n\n[That is the short version. Turn on Think for a deeper explanation.]';
           full += notice;
           send({ t: notice });
         }
