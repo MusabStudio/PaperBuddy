@@ -2072,6 +2072,7 @@
   let voiceListening = false;
   let voiceSending = false;
   let voiceGrammar = true;
+  let voiceFatalError = false;
   let voiceRec = null;
   let voiceFinalText = "";
   let voiceSilenceTimer = 0;
@@ -2087,6 +2088,10 @@
 
   function voiceStatus(text) {
     if (voiceStatusEl) voiceStatusEl.textContent = text;
+  }
+
+  function voiceSetStatusError(on) {
+    if (voiceStatusEl) voiceStatusEl.classList.toggle("error", !!on);
   }
 
   function voiceOrbState(state) {
@@ -2227,14 +2232,56 @@
     }, 220);
   }
 
+  async function voiceEnsureMic() {
+    if (voiceSending || !voiceOpen) return;
+    voiceFatalError = false;
+    voiceSetStatusError(false);
+    if (!SpeechClass) {
+      voiceStatus("Speech recognition isn't available in this browser. Type below.");
+      voiceInputEl?.focus();
+      return;
+    }
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      voiceStatus("Requesting microphone permission...");
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (stream && stream.getTracks) {
+          stream.getTracks().forEach((track) => {
+            try { track.stop(); } catch {}
+          });
+        }
+      } catch (err) {
+        voiceFatalError = true;
+        voiceSetStatusError(true);
+        const name = err && err.name;
+        if (name === "NotFoundError") {
+          voiceStatus("No microphone was found on this device. Type below instead.");
+        } else if (name === "NotReadableError") {
+          voiceStatus("The microphone is busy in another app. Close it, then tap the mic.");
+        } else if (name === "SecurityError") {
+          voiceStatus("This browser is blocking microphone access on this page. Type below.");
+        } else {
+          voiceStatus("Microphone permission is blocked. Click the lock icon in the address bar, allow the microphone, then tap the mic.");
+        }
+        voiceOrbState(null);
+        return;
+      }
+    }
+    voiceStatus("Listening...");
+    setTimeout(() => {
+      if (voiceOpen && !voiceSending && !voiceListening) voiceStartRecognition();
+    }, 160);
+  }
+
   function voiceStartRecognition() {
-    if (!SpeechClass || !voiceOpen || voiceSending || voiceListening) return;
+    if (!SpeechClass || !voiceOpen || voiceSending || voiceListening || voiceFatalError) return;
     if (voiceSynth && (voiceSynth.speaking || voiceSynth.pending)) return;
     try {
       const rec = new SpeechClass();
       rec.continuous = true;
       rec.interimResults = true;
-      rec.lang = navigator.language || "en-US";
+      rec.lang = "en-US";
+      rec.maxAlternatives = 1;
       rec.onstart = () => {
         voiceListening = true;
         voiceMicEl?.classList.add("listening");
@@ -2266,18 +2313,27 @@
       };
       rec.onerror = (event) => {
         const error = event && event.error ? event.error : "";
+        if (error === "no-speech" || error === "aborted") return;
+        voiceFatalError = true;
+        voiceSetStatusError(true);
         if (error === "not-allowed" || error === "service-not-allowed") {
-          voiceStatus("Microphone permission is blocked. Type below.");
-          voiceStopRecognition();
-        } else if (error !== "no-speech" && error !== "aborted") {
-          voiceStatus("Microphone error. Tap the mic to try again.");
+          voiceStatus("Microphone access is blocked. Click the lock icon in the address bar, allow microphone, then tap the mic.");
+        } else if (error === "network") {
+          voiceStatus("The browser's speech service could not be reached. Check your connection, or type below.");
+        } else if (error === "audio-capture") {
+          voiceStatus("No microphone was found. Check your device, or type below.");
+        } else if (error === "language-not-supported") {
+          voiceStatus("Speech recognition does not support this language. Type below.");
+        } else {
+          voiceStatus("Speech recognition stopped. Tap the mic to retry, or type below.");
         }
+        voiceStopRecognition();
       };
       rec.onend = () => {
         voiceListening = false;
         voiceMicEl?.classList.remove("listening");
         voiceMicEl?.setAttribute("aria-label", "Start listening");
-        if (voiceOpen && !voiceSending && !(voiceSynth && (voiceSynth.speaking || voiceSynth.pending))) {
+        if (voiceOpen && !voiceSending && !voiceFatalError && !(voiceSynth && (voiceSynth.speaking || voiceSynth.pending))) {
           clearTimeout(voiceRestartTimer);
           voiceRestartTimer = setTimeout(() => {
             if (voiceOpen && !voiceSending && !voiceListening) voiceStartRecognition();
@@ -2369,19 +2425,17 @@
     voiceStatus("Tap the mic and start talking");
     voiceBubble("bot", "Hey, I'm listening. Ask me anything — or ask me to correct your grammar while you talk.");
     voiceUpdateGrammar();
-    setTimeout(() => {
-      if (!SpeechClass) {
-        voiceStatus("Speech recognition isn't available in this browser. Type below.");
-        voiceInputEl?.focus();
-        return;
-      }
-      voiceStartRecognition();
-    }, 250);
+    voiceFatalError = false;
+    voiceSetStatusError(false);
+    voiceStatus("Tap Allow when your browser asks for the microphone.");
+    setTimeout(voiceEnsureMic, 250);
   }
 
   function voiceCloseMode() {
     voiceOpen = false;
     voiceSending = false;
+    voiceFatalError = false;
+    voiceSetStatusError(false);
     voiceStopRecognition();
     voiceStopSpeaking();
     if (voiceModeEl) voiceModeEl.hidden = true;
@@ -2412,9 +2466,11 @@
         voiceStopSpeaking();
       }
       voiceFinalText = "";
+      voiceFatalError = false;
+      voiceSetStatusError(false);
       voiceOrbState("listening");
       voiceStatus("Listening...");
-      voiceStartRecognition();
+      voiceEnsureMic();
     });
   }
   if (voiceFormEl) {
