@@ -1945,9 +1945,29 @@
       border-radius: 18px; font-size: 14px; line-height: 1.55;
       overflow-wrap: anywhere;
     }
-    .voice-msg.user { align-self: flex-end; background: #1d4f8c; color: #fff; border-bottom-right-radius: 5px; }
-    .voice-msg.bot { align-self: flex-start; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); color: #f2f5fb; border-bottom-left-radius: 5px; }
+    .voice-turn { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+    .voice-turn.user { align-items: flex-end; }
+    .voice-turn.bot { align-items: flex-start; }
+    .voice-msg.user { background: #1d4f8c; color: #fff; border-bottom-right-radius: 5px; }
+    .voice-msg.bot { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); color: #f2f5fb; border-bottom-left-radius: 5px; }
     .voice-msg.interim { opacity: .55; font-style: italic; }
+    .voice-speaker {
+      display: flex; align-items: center; gap: 7px;
+      padding: 0 4px; color: #8f9bb0; font-size: 11px; font-weight: 600;
+    }
+    .voice-speaker-name { line-height: 1; }
+    .voice-avatar { width: 28px; height: 28px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
+    .voice-avatar .avatar-frame { --av-size: 28px; }
+    .voice-avatar .avatar-fallback { font-size: 11px; }
+    .voice-ai-avatar {
+      width: 26px; height: 26px; flex: 0 0 auto;
+      display: grid; place-items: center;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ffb703, #fb8500);
+      color: #0b2545; font-family: "Baloo 2", sans-serif;
+      font-size: 15px; font-weight: 800; line-height: 1;
+      box-shadow: 0 0 0 2px rgba(255,255,255,.08);
+    }
     .voice-orb {
       width: clamp(126px, 15vw, 184px); aspect-ratio: 1;
       margin: 8px auto 4px; flex: 0 0 auto; position: relative;
@@ -2369,7 +2389,7 @@
   </div>
 
   <script src="assets/library.js"></script>
-  <script src="assets/site.js?v=20261208al"></script>
+  <script src="assets/site.js?v=20261208am"></script>
   <script src="assets/glass.js"></script>
   <script src="assets/widget.js"></script>
   <script src="assets/premium.js"></script>
@@ -2381,6 +2401,6 @@
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="assets/chat2.js?v=20261208al"></script>
+  <script src="assets/chat2.js?v=20261208am"></script>
 </body>
 </html>

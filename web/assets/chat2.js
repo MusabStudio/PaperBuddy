@@ -2113,12 +2113,42 @@
     if (voiceLogEl) voiceLogEl.scrollTop = voiceLogEl.scrollHeight;
   }
 
+  function voiceSpeaker(role) {
+    const speaker = document.createElement("div");
+    speaker.className = "voice-speaker " + (role === "user" ? "user" : "bot");
+    const label = document.createElement("span");
+    label.className = "voice-speaker-name";
+    if (role === "user") {
+      const avatar = document.createElement("span");
+      avatar.className = "voice-avatar";
+      const user = window.AUTH && window.AUTH.user;
+      avatar.innerHTML = user && UI.avatarMarkup
+        ? UI.avatarMarkup(user)
+        : '<span class="avatar-frame"><span class="avatar-fallback">Y</span></span>';
+      speaker.appendChild(avatar);
+      label.textContent = "You";
+    } else {
+      const avatar = document.createElement("span");
+      avatar.className = "voice-ai-avatar";
+      avatar.textContent = "Z";
+      speaker.appendChild(avatar);
+      label.textContent = "Studify";
+    }
+    speaker.appendChild(label);
+    return speaker;
+  }
+
   function voiceBubble(role, text, interim = false) {
     if (!voiceLogEl) return null;
+    const turn = document.createElement("div");
+    turn.className = "voice-turn " + (role === "user" ? "user" : "bot");
+    if (role === "user") turn.appendChild(voiceSpeaker("user"));
     const el = document.createElement("div");
     el.className = "voice-msg " + (role === "user" ? "user" : "bot") + (interim ? " interim" : "");
     el.textContent = text;
-    voiceLogEl.appendChild(el);
+    turn.appendChild(el);
+    if (role !== "user") turn.appendChild(voiceSpeaker("bot"));
+    voiceLogEl.appendChild(turn);
     voiceScroll();
     return el;
   }
