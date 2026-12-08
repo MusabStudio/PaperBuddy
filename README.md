@@ -70,8 +70,9 @@ Board papers are scattered across group chats, blurry photos and dead links. Stu
 - A real PDF viewer and a 3D cover gallery
 - Practice that checks MCQs and written answers
 - **Studify**, an AI tutor that explains *how* to solve, not just *what* the answer is
-- PDF, DOCX, image and camera input
-- A shareable media library (images, PDFs and DOCX) and read-only chat links
+- PDF, DOCX, Excel, text, Markdown, PowerPoint, image and camera input
+- A searchable media library (images and documents) and read-only chat links
+- Pinned chats that stay at the top of the sidebar
 
 > **Independent project.** Not affiliated with, endorsed by, or operated by any board. Model papers belong to their boards; guess papers are clearly marked practice material.
 
@@ -83,7 +84,7 @@ Board papers are scattered across group chats, blurry photos and dead links. Stu
 
 | | | |
 |---|---|---|
-| **📚 Paper library**<br><sub>255 PDFs · boards · groups · subjects</sub><br><br>[Open library →](https://paperbuddy.zylino.workers.dev/library) | **💬 Studify chat**<br><sub>Text, images, PDF, DOCX, camera</sub><br><br>[Start a chat →](https://paperbuddy.zylino.workers.dev/chat) | **🧪 Practice**<br><sub>MCQs + written answers checked</sub><br><br>[Practice now →](https://paperbuddy.zylino.workers.dev/practice) |
+| **📚 Paper library**<br><sub>255 PDFs · boards · groups · subjects</sub><br><br>[Open library →](https://paperbuddy.zylino.workers.dev/library) | **💬 Studify chat**<br><sub>Text, images, PDF, DOCX, Excel, PowerPoint, camera</sub><br><br>[Start a chat →](https://paperbuddy.zylino.workers.dev/chat) | **🧪 Practice**<br><sub>MCQs + written answers checked</sub><br><br>[Practice now →](https://paperbuddy.zylino.workers.dev/practice) |
 | **🃏 Flashcards**<br><sub>Flip, shuffle and revise</sub><br><br>[Open flashcards →](https://paperbuddy.zylino.workers.dev/flashcards) | **📐 Formula sheet**<br><sub>633 searchable formulas</sub><br><br>[Open formulas →](https://paperbuddy.zylino.workers.dev/formula) | **📖 Glossary**<br><sub>476 key terms explained</sub><br><br>[Open glossary →](https://paperbuddy.zylino.workers.dev/glossary) |
 
 </div>
@@ -116,18 +117,18 @@ Copying a formula gives readable text, not duplicated MathML.
 <tr>
 <td width="50%" valign="top">
 
-### 📄 PDF & DOCX that genuinely get read
+### 📄 Documents that genuinely get read
 
-PDFs are text-extracted (up to 200 pages / 120,000 characters). Long PDFs are split into chunks and the most relevant sections are sent to the model; the original PDF is uploaded, never converted to page images. DOCX files are text-extracted with Mammoth.
+PDFs are text-extracted (up to 200 pages / 120,000 characters). Long PDFs are split into chunks and the most relevant sections are sent to the model; the original PDF is uploaded, never converted to page images. DOCX files use Mammoth, Excel (XLSX/XLS/CSV) uses SheetJS, PowerPoint (PPTX) uses JSZip, and TXT/Markdown are read directly.
 
 The AI can answer questions about the document, and the chat keeps the document text in memory.
 
 </td>
 <td width="50%" valign="top">
 
-### 🖼️ Up to 4 files per message
+### 📎 One + button, three clear choices
 
-Attach **4 images, PDFs or DOCX files** in any mix. Paste from the clipboard, drag and drop, or use the mobile camera.
+The **+** button opens a small menu: **Image** opens the gallery/file picker, **Document** accepts PDF, DOCX, Excel, TXT, Markdown and PowerPoint, and **Camera** appears on phones for a quick photo. Attach up to 4 files in any mix; paste or drag and drop also work.
 
 Images stay compact in the chat and open in a full viewer with a share link.
 
@@ -136,12 +137,13 @@ Images stay compact in the chat and open in a full viewer with a share link.
 <tr>
 <td width="50%" valign="top">
 
-### Per-chat media library
+### Searchable media library
 
-Every image, PDF and DOCX used in a chat is saved automatically. Open **Media** above Recents to see:
+Every image and document used in a chat is saved automatically. Open **Media** above Recents for a full sheet with:
 
-- **This chat**
-- **All chats** with chat titles
+- **This chat** and **All chats** scope tabs
+- A search box for filenames, prompts and chat titles
+- **All / Images / Documents** filters
 
 Every image and document has a stable `/vps/media/...` link.
 
@@ -207,7 +209,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 <tr>
 <td width="50%">
 <img src="docs/assets/chat-attachments.png" alt="Chat with four attachments ready to send" width="100%">
-<sub><b>Four attachments</b> — images, PDF or DOCX, compact tray</sub>
+<sub><b>Attachments</b> — images and documents with a clear ready tray</sub>
 </td>
 <td width="50%">
 <img src="docs/assets/chat-dark-mode.png" alt="Dark mode chat with a compact four-image grid" width="100%">
@@ -217,7 +219,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 <tr>
 <td width="50%">
 <img src="docs/assets/image-library.png" alt="Media library modal with this-chat and all-chats views" width="100%">
-<sub><b>Media library</b> - images and documents, this chat or all chats</sub>
+<sub><b>Media library</b> — search, scope tabs and type filters</sub>
 </td>
 <td width="50%">
 <img src="docs/assets/mobile-camera.png" alt="Mobile camera attachment flow" width="100%">
@@ -262,10 +264,12 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Long-term memory** | Remembers recent questions from your previous chats, scoped to your account |
 | **Multi-question pages** | Lists visible question numbers and asks which one to start with; follow-ups keep the image |
 | **Explanation-first maths** | Defines symbols, states rules, shows every step and why, then checks |
-| **Attachments** | Up to 4 images/PDF/DOCX per message; paste, drag-drop, camera |
+| **Attachments** | Up to 4 images or documents per message via Image/Document/Camera choices; paste and drag-drop too |
 | **PDF reading** | Extracted text, chunked for long PDFs, plus the original download; no page-image conversion |
-| **DOCX reading** | Extracted text + original DOCX download |
-| **Media library** | Per-chat and all-chat views for images, PDFs and DOCX, sorted newest first |
+| **Office reading** | DOCX (Mammoth), XLSX/XLS/CSV (SheetJS), PPTX (JSZip), TXT and Markdown |
+| **Media library** | Per-chat and all-chat views with search and All/Images/Documents filters |
+| **Pinned chats** | Pin a chat to keep it above the rest; pinned chats sort first |
+| **Floating composer** | The chosen chat background fills the whole pane; the composer and top bar stay translucent over it |
 | **AI chat titles** | The model writes a short title from the conversation instead of using the first few words |
 | **First-chat greeting** | Starter suggestions on the first chat, then a deeper bilingual greeting card that starts in English and flips to Spanish |
 | **Chat sharing** | Public read-only link, copy/open/disable |
@@ -384,7 +388,7 @@ The VPS automatically registers its current tunnel URL into D1, and the Worker u
 | **Frontend** | Vanilla HTML, CSS and JavaScript — no React runtime |
 | **Math** | KaTeX + auto-render + mhchem |
 | **Streaming** | Server-Sent Events (SSE) |
-| **Documents** | pdf.js (PDF text extraction), Mammoth (DOCX text) |
+| **Documents** | pdf.js (PDF), Mammoth (DOCX), SheetJS (Excel), JSZip (PPTX), native text (TXT/MD/CSV) |
 | **Media** | PaperBuddy VPS media store behind a stable Worker gateway |
 | **AI** | Text + vision models through an OpenAI-compatible API |
 | **Memory** | D1 recent-chat retrieval injected into the system prompt |
@@ -476,7 +480,7 @@ sudo systemctl enable --now paperbuddyvps-media.service paperbuddyvps-tunnel.ser
 sudo systemctl enable --now paperbuddyvps-register.timer
 ```
 
-The bridge supports images, PDF and DOCX uploads up to 12 MB on the media store (10 MB through the Worker).
+The bridge supports images and document uploads (PDF, DOCX, XLSX/XLS/CSV, TXT, MD, PPTX) up to 12 MB on the media store (10 MB through the Worker).
 
 ---
 
@@ -493,12 +497,13 @@ The bridge supports images, PDF and DOCX uploads up to 12 MB on the media store 
 | `POST` | `/api/chat2/new` | Create a chat |
 | `GET` | `/api/chat2/:id` | Load chat + messages |
 | `POST` | `/api/chat2/:id/message` | Streaming chat (SSE) |
-| `GET` | `/api/chat2/:id/images` | Images in one chat |
-| `GET` | `/api/images` | Every image across chats |
+| `POST` | `/api/chat2/:id/pin` | Pin or unpin a chat |
+| `GET` | `/api/chat2/:id/images` | Media in one chat |
+| `GET` | `/api/images` | Every image and document across chats |
 | `POST` | `/api/chat2/:id/share` | Create a public share link |
 | `DELETE` | `/api/chat2/:id/share` | Disable sharing |
 | `GET` | `/api/shared/:token` | Public shared-chat data |
-| `POST` | `/api/upload` | Upload image/PDF/DOCX |
+| `POST` | `/api/upload` | Upload an image or document |
 | `GET` | `/api/media/:id` | Media proxy |
 | `GET` | `/vps/media/:id` | Stable public media path |
 | `POST` | `/api/vps/register` | VPS tunnel registration |
@@ -578,13 +583,16 @@ docs/                       research, prompts and README assets
 - [x] Multi-board architecture
 - [x] Vision model for image questions
 - [x] Step-by-step understanding-first tutoring
-- [x] Multi-attachment (4 images/PDF/DOCX)
-- [x] PDF text + page-image reading
-- [x] DOCX text reading
-- [x] Per-chat and all-chat media library
+- [x] Multi-attachment (4 images/documents)
+- [x] PDF text reading with chunking
+- [x] DOCX, Excel, TXT, Markdown and PowerPoint reading
+- [x] Pinned chats above Recents
+- [x] Searchable media sheet with scope tabs and type filters
+- [x] Floating composer over the chat background
 - [x] Public read-only chat sharing
 - [x] Stable VPS media bridge with automatic registration
-- [x] Separate VPS folders for images, PDFs and DOCX
+- [x] Separate VPS folders for images, PDFs and documents
+- [x] One + menu for Image, Document and Camera
 - [x] PDF text extraction with chunked reading for long documents
 - [x] AI-generated chat titles and time-aware greetings
 - [x] Persistent cross-chat memory
@@ -620,10 +628,12 @@ docs/                       research, prompts and README assets
 - **Long answers:** if a completion reaches its output limit, Studify automatically asks the model to continue and appends the continuation to the same streamed answer.
 - **Persistent memory:** recent messages from the user's other chats are injected into the system prompt; the current chat stays in normal history.
 - **PDF reading:** PDFs are read as extracted text, never converted to page images. Long documents are split into chunks, scored against the question, and the most relevant sections (plus the start) are sent to the model.
-- **Media library:** images, PDFs and DOCX share one `chat_images` table with `kind`, `file_id`, `name` and `pages`; the `Media` modal shows the right card for each.
-- **VPS folders:** new files go to `images/`, `pdf/` and `docs/`; older files in the root are still served.
+- **Media library:** images and documents share one `chat_images` table with `kind`, `file_id`, `name` and `pages`; the media sheet renders a card per kind and filters client-side by scope, type and search text.
+- **VPS folders:** new files go to `images/`, `pdf/` and `docs/` (all document formats); older files in the root are still served.
 - **AI titles:** a small model call writes a 3-6 word title for a new chat; the first-4-words fallback is only used if that call fails.
 - **Greeting:** the first chat shows starter suggestions; later new chats show one of 20 deeper time-aware sentences with the student's name. The card starts in English and flips to the Spanish version on click, with a paired subtitle.
+- **Pinning:** `chats.pinned` is returned by the list and search APIs; both queries order by `pinned DESC, updated_at DESC`. The sidebar pin control calls `POST /api/chat2/:id/pin` and keeps the pin visible on the row.
+- **Floating chat:** the selected background is applied to `.c2-main`, messages are transparent, and the composer/top bar use translucent glass so the background stays visible behind them.
 - **Update safety:** HTML and `sw.js` are served with `cache-control: no-store`, chat scripts are versioned, `/chat` redirects to a versioned URL, and the service worker clears old caches, fetches the shell with `no-store`, and reloads once when a new worker takes control. The installed app starts at `/chat?v=...`.
 - **Camera uploads:** camera captures are treated as images even when the browser omits the MIME type or filename, downscaled to 1800px/0.82 before upload, and retried once on a transient network or 5xx failure. HEIC captures are converted through the browser when possible.
 - **Standalone layout:** on phones in `display-mode: standalone`, the composer keeps a minimum 44px safe-area gap so Android's three-button navigation bar cannot cover it.
