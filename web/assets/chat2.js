@@ -549,7 +549,21 @@
     }, 110);
   }
 
-  function scroll() { msgs.scrollTop = msgs.scrollHeight; }
+  let stickToBottom = true;
+  const BOTTOM_GAP = 48;
+
+  function atBottom() {
+    return msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight <= BOTTOM_GAP;
+  }
+
+  function scroll(force = false) {
+    if (force) stickToBottom = true;
+    if (stickToBottom) msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  msgs.addEventListener("scroll", () => {
+    stickToBottom = atBottom();
+  }, { passive: true });
 
   function actions(row, msg) {
     row.querySelectorAll(".m-actions").forEach((n) => n.remove());
@@ -675,7 +689,7 @@
     row.className = "msg-row bot";
     row.innerHTML = '<div class="bubble bot"><span class="typing"><i></i><i></i><i></i></span></div>';
     msgs.appendChild(row);
-    scroll();
+    scroll(true);
     return row;
   }
 
@@ -790,7 +804,7 @@
       loadList($("search").value.trim());
       loadImages();
       closeDrawer();
-      scroll();
+      scroll(true);
     } catch (e) { UI.toast(e.message || "Could not open chat"); }
   }
 
