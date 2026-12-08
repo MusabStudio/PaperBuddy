@@ -338,7 +338,7 @@ The VPS automatically registers its current tunnel URL into D1, and the Worker u
 | **Media** | PaperBuddy VPS media store behind a stable Worker gateway |
 | **AI** | Text + vision models through an OpenAI-compatible API |
 | **Memory** | D1 recent-chat retrieval injected into the system prompt |
-| **Smooth streaming** | Cached KaTeX, requestAnimationFrame paint batching, throttled scroll |
+| **Smooth streaming** | Cached KaTeX, requestAnimationFrame paint batching, smart auto-scroll |
 | **Deploy** | Wrangler + GitHub Actions |
 
 </div>
@@ -534,6 +534,7 @@ docs/                       research, prompts and README assets
 - [x] Persistent cross-chat memory
 - [x] Explanation-first mathematics
 - [x] Smoother streaming (cached KaTeX + batched paints)
+- [x] Smart auto-scroll that respects user scrolling
 - [ ] Sindh Board (BIEK) content
 - [ ] Handwritten Urdu OCR
 - [ ] Offline PWA mode
@@ -549,6 +550,7 @@ docs/                       research, prompts and README assets
 - **Document memory:** extracted PDF/DOCX text is kept in chat history so follow-up questions still work.
 - **Smooth streaming:** KaTeX results are cached, paints are batched with `requestAnimationFrame`, and scrolling is throttled to one update per paint.
 - **Persistent memory:** recent messages from the user's other chats are injected into the system prompt; the current chat stays in normal history.
+- **Smart auto-scroll:** the chat follows new tokens until you scroll up; it resumes following when you return to the bottom.
 
 ---
 
