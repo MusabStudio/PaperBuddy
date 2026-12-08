@@ -8,6 +8,9 @@
   let pendingAttachments = [];
   let context = {};
   let streamPaintTimer = null;
+  let streamPaintFrame = 0;
+  let streamPaintText = "";
+  let streamPaintBubble = null;
   let currentImages = [];
   let chatImageCount = 0;
   let imagesScope = "chat";
@@ -515,12 +518,35 @@
       : String(text == null ? "" : text);
   }
 
+  function stopStreamPaint() {
+    if (streamPaintTimer) {
+      clearTimeout(streamPaintTimer);
+      streamPaintTimer = null;
+    }
+    if (streamPaintFrame) {
+      cancelAnimationFrame(streamPaintFrame);
+      streamPaintFrame = 0;
+    }
+    streamPaintText = "";
+    streamPaintBubble = null;
+  }
+
   function scheduleStreamPaint(bubble, text) {
+    streamPaintBubble = bubble;
+    streamPaintText = text;
     if (streamPaintTimer) return;
     streamPaintTimer = setTimeout(() => {
       streamPaintTimer = null;
-      if (bubble && text) paint(bubble, text, true);
-    }, 150);
+      if (!streamPaintBubble) return;
+      if (streamPaintFrame) cancelAnimationFrame(streamPaintFrame);
+      streamPaintFrame = requestAnimationFrame(() => {
+        streamPaintFrame = 0;
+        if (streamPaintBubble && streamPaintText) {
+          paint(streamPaintBubble, streamPaintText, true);
+          scroll();
+        }
+      });
+    }, 110);
   }
 
   function scroll() { msgs.scrollTop = msgs.scrollHeight; }
@@ -749,6 +775,7 @@
 
   async function openChat(id) {
     if (streaming && controller) controller.abort();
+    stopStreamPaint();
     try {
       const data = await UI.api("/chat2/" + id);
       chatId = id;
@@ -779,6 +806,7 @@
 
   $("newChat").onclick = async () => {
     if (streaming && controller) controller.abort();
+    stopStreamPaint();
     chatId = null;
     clearAttachments();
     $("input").value = "";
@@ -1178,6 +1206,7 @@
   /* ---------- send ---------- */
   async function send(text, action, regenerate) {
     if (streaming) return;
+    stopStreamPaint();
     const content = (text || "").trim();
     if (uploading || pendingAttachments.some((a) => a.status !== "ready")) {
       return UI.toast("Wait for the attachments to finish");
@@ -1271,14 +1300,13 @@
             ensureRow();
             full += evt.t;
             scheduleStreamPaint(bubble, full);
-            scroll();
           }
           if (evt.done) {
             ensureRow();
-            clearTimeout(streamPaintTimer);
-            streamPaintTimer = null;
+            stopStreamPaint();
             if (!full) full = "No answer came back. Try again.";
             paint(bubble, full);
+            scroll();
             actions(row, { content: full, id: evt.id, bubble });
             if (evt.title) setTitle(evt.title);
             loadList();
@@ -1286,18 +1314,18 @@
           }
         }
       }
-      clearTimeout(streamPaintTimer);
-      streamPaintTimer = null;
+      stopStreamPaint();
       if (full && bubble) {
         paint(bubble, full);
+        scroll();
         row.dataset.painted = "1";
       }
     } catch (e) {
       if (e.name === "AbortError") {
-        clearTimeout(streamPaintTimer);
-        streamPaintTimer = null;
+        stopStreamPaint();
         if (full && row) {
           paint(bubble, full);
+          scroll();
           const tag = document.createElement("div");
           tag.className = "msg-tag";
           tag.textContent = "stopped";
@@ -1315,6 +1343,7 @@
         addMessage("assistant", "Connection lost. Try again.");
       }
     } finally {
+      stopStreamPaint();
       streaming = false;
       controller = null;
       sendBtn.textContent = "↑";

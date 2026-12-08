@@ -91,6 +91,31 @@ async function imageDataUrl(env, mediaId) {
   }
 }
 
+async function loadUserMemory(env, userId, currentChatId, limit = 14) {
+  try {
+    const lim = Math.max(1, Math.min(30, Number(limit) || 14));
+    const rows = await env.DB.prepare(
+      `SELECT m.role, m.content, m.meta, c.title
+       FROM chat_messages m JOIN chats c ON c.id = m.chat_id
+       WHERE c.user_id = ? AND m.chat_id != ?
+       ORDER BY m.created_at DESC LIMIT ${lim}`
+    ).bind(userId, currentChatId).all();
+    const lines = [];
+    for (const m of (rows.results || []).reverse()) {
+      let meta = null;
+      try { meta = JSON.parse(m.meta || "null"); } catch {}
+      if (meta && (meta.wall || meta.guard)) continue;
+      const text = String(m.content || "").replace(/\s+/g, " ").trim().slice(0, 320);
+      if (!text) continue;
+      lines.push(`[${m.title || "Previous chat"}] ${m.role === "assistant" ? "Studify" : "Student"}: ${text}`);
+    }
+    return lines.join("\n").slice(0, 7000);
+  } catch {
+    return "";
+  }
+}
+
+
 function metaImages(meta) {
   let m = meta;
   if (typeof m === "string") {
@@ -877,6 +902,18 @@ async function handleApi(req, env, url) {
       return json({ reply, guard: "homework" });
     }
 
+    const memory = await loadUserMemory(env, user.id, chatId);
+    const systemCtx = {
+      mode: chat.mode,
+      board: chat.board,
+      klass: chat.klass,
+      subject: chat.subject,
+      chapter: chat.chapter,
+      action,
+      memory,
+      student: user.name,
+    };
+
     // ---- image / PDF-page understanding (streamed when the provider supports SSE) ----
     if (visionIds.length) {
       const bases = await mediaBases(env);
@@ -911,7 +948,7 @@ async function handleApi(req, env, url) {
       if (!currentLoaded) return bad("Could not read the attached images.", 404);
 
       const priorHistory = await chatHistory(env, chatId, { limit: 12, excludeId: userMsgId || "" });
-      const system = chat2System({ mode: chat.mode, board: chat.board, klass: chat.klass, subject: chat.subject, chapter: chat.chapter, action });
+      const system = chat2System(systemCtx);
       const ask = userText.trim() || (documents.length ? "Read the attached document and explain what it contains." : "Read the attached image and explain what it shows. If it is a question, answer it.");
       const imageInstruction = "The student attached one or more images or PDF pages. Follow all system rules exactly. Read them carefully, help the student understand the method, work through the problem one step at a time, and do not just give the final answer. Use LaTeX for all mathematics.";
       const requestText = docContext ? ask + "\n\n" + docContext : ask;
@@ -1015,14 +1052,7 @@ async function handleApi(req, env, url) {
 
     const prior = await chatHistory(env, chatId, { limit: 12 });
 
-    const system = chat2System({
-      mode: chat.mode,
-      board: chat.board,
-      klass: chat.klass,
-      subject: chat.subject,
-      chapter: chat.chapter,
-      action,
-    });
+    const system = chat2System(systemCtx);
 
     const apiKey = env.AI_KEY || env.REFLECTION_API_KEY;
     if (!apiKey) return bad("AI key missing.", 503);

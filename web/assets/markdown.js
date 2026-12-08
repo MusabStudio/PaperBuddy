@@ -5,17 +5,29 @@
 
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
+  const texCache = new Map();
+  const TEX_CACHE_MAX = 500;
+
   function texHTML(tex, display) {
     if (!window.katex || !window.katex.renderToString) return "";
+    const key = (display ? "D:" : "I:") + tex;
+    if (texCache.has(key)) return texCache.get(key);
+    let html = "";
     try {
-      return window.katex.renderToString(tex, {
+      html = window.katex.renderToString(tex, {
         displayMode: !!display,
         throwOnError: false,
         strict: false,
       });
     } catch {
-      return "";
+      html = "";
     }
+    texCache.set(key, html);
+    if (texCache.size > TEX_CACHE_MAX) {
+      const oldest = texCache.keys().next().value;
+      texCache.delete(oldest);
+    }
+    return html;
   }
 
   // While a token stream is still arriving, hide trailing incomplete
