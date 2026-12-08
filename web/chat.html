@@ -1080,6 +1080,13 @@
       box-shadow: 0 2px 10px rgba(0,0,0,.35);
     }
     [data-theme="dark"] .c2-sidebar-toggle:hover { background: #1d3355; border-color: #3a5375; color: #fff; }
+    .c2-sidebar-toggle::after {
+      content: "";
+      position: absolute;
+      inset: -7px;
+      border-radius: 14px;
+    }
+    body.chat-page .c2.sidebar-collapsed.sidebar-peek .c2-brand-row { cursor: pointer; }
     .c2-ico { display: none; pointer-events: none; }
     @media (min-width: 861px) {
       .c2-sidebar-toggle { display: grid; }
@@ -1089,13 +1096,15 @@
       body.chat-page .c2.sidebar-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
       body.chat-page .c2.sidebar-collapsed .c2-side {
         position: absolute; left: 0; top: 0; bottom: 0; width: 300px; height: 100%;
-        opacity: 0; visibility: hidden; pointer-events: none; z-index: 28;
-        transform: none; transition: none;
+        opacity: 1; visibility: hidden; pointer-events: none; z-index: 28;
+        transform: translateX(-28px); transform-origin: left center;
+        transition: transform .18s ease, visibility 0s linear .18s;
         box-shadow: 0 24px 60px rgba(0, 0, 0, .18);
       }
       body.chat-page .c2.sidebar-collapsed.sidebar-peek .c2-side {
         opacity: 1; visibility: visible; pointer-events: auto;
-        transform: none; transition: none;
+        transform: none;
+        transition: transform .18s ease, visibility 0s;
       }
       body.chat-page .c2.sidebar-collapsed .c2-main { grid-column: 1 / -1; }
       body.chat-page .c2.sidebar-collapsed .c2-ico-expand { display: block; }
@@ -2122,7 +2131,7 @@
   </div>
 
   <script src="assets/library.js"></script>
-  <script src="assets/site.js?v=20261208n"></script>
+  <script src="assets/site.js?v=20261208o"></script>
   <script src="assets/glass.js"></script>
   <script src="assets/widget.js"></script>
   <script src="assets/premium.js"></script>
@@ -2134,6 +2143,6 @@
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="assets/chat2.js?v=20261208n"></script>
+  <script src="assets/chat2.js?v=20261208o"></script>
 </body>
 </html>
