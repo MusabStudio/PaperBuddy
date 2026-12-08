@@ -305,6 +305,7 @@
   }
 
   function show(user, data) {
+    document.body.classList.toggle("auth-mode", !user);
     $("guest").hidden = !!user;
     $("profile").hidden = !user;
     const customize = $("customize");
@@ -347,6 +348,51 @@
     $("no-history").hidden = (data.attempts || []).length > 0;
   }
 
+  /* ---------- auth card ---------- */
+  const tabSignin = $("tab-signin");
+  const tabSignup = $("tab-signup");
+  const paneSignin = $("pane-signin");
+  const paneSignup = $("pane-signup");
+
+  function setAuthPane(mode) {
+    const signup = mode === "signup";
+    if (tabSignin && tabSignup && paneSignin && paneSignup) {
+      tabSignin.classList.toggle("on", !signup);
+      tabSignup.classList.toggle("on", signup);
+      tabSignin.setAttribute("aria-selected", String(!signup));
+      tabSignup.setAttribute("aria-selected", String(signup));
+      paneSignin.hidden = signup;
+      paneSignup.hidden = !signup;
+    }
+  }
+
+  if (tabSignin && tabSignup) {
+    tabSignin.addEventListener("click", () => setAuthPane("signin"));
+    tabSignup.addEventListener("click", () => setAuthPane("signup"));
+    const requested = new URLSearchParams(location.search).get("mode");
+    setAuthPane(requested === "signup" ? "signup" : "signin");
+  }
+
+  const REMEMBER_KEY = "pb_remember_email";
+  try {
+    const remembered = localStorage.getItem(REMEMBER_KEY);
+    if (remembered && $("li-email")) {
+      $("li-email").value = remembered;
+      if ($("li-remember")) $("li-remember").checked = true;
+    }
+  } catch {}
+
+  document.querySelectorAll("[data-eye]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = $(btn.dataset.eye);
+      if (!input) return;
+      const showing = input.type === "password";
+      input.type = showing ? "text" : "password";
+      btn.setAttribute("aria-pressed", String(showing));
+      btn.setAttribute("aria-label", showing ? "Hide password" : "Show password");
+    });
+  });
+
   const customFile = $("customAvatarFile");
   if (customFile) {
     customFile.addEventListener("change", (e) => {
@@ -375,6 +421,13 @@
         method: "POST",
         body: JSON.stringify({ email: $("li-email").value, password: $("li-pass").value }),
       });
+      try {
+        if ($("li-remember") && $("li-remember").checked) {
+          localStorage.setItem(REMEMBER_KEY, $("li-email").value);
+        } else {
+          localStorage.removeItem(REMEMBER_KEY);
+        }
+      } catch {}
       msg.className = "form-msg ok";
       msg.textContent = "Welcome back!";
       const next = new URLSearchParams(location.search).get("next");
@@ -392,6 +445,13 @@
     const msg = $("su-msg");
     msg.className = "form-msg";
     msg.textContent = "Creating…";
+    const pass = $("su-pass").value;
+    const pass2 = $("su-pass2").value;
+    if (pass !== pass2) {
+      msg.className = "form-msg err";
+      msg.textContent = "Passwords do not match.";
+      return;
+    }
     try {
       await API("/auth/signup", {
         method: "POST",
