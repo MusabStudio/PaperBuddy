@@ -80,10 +80,13 @@
     .about-signature { display: flex; align-items: center; gap: 11px; margin-top: 18px; }
     .about-mini-avatar {
       width: 44px; height: 44px; border-radius: 50%; flex: 0 0 auto;
-      display: grid; place-items: center;
+      display: grid; place-items: center; overflow: hidden; padding: 0;
       background: linear-gradient(135deg, var(--gold), var(--gold-2));
       color: var(--navy); font-family: "Baloo 2", sans-serif; font-size: 23px; font-weight: 800;
       box-shadow: 0 8px 18px rgba(255,183,3,.28);
+    }
+    .about-mini-avatar img, .about-person-avatar img {
+      width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 50%;
     }
     .about-signature strong { display: block; color: var(--navy); font-size: 14px; }
     .about-signature span { display: block; color: var(--muted); font-size: 12px; }
@@ -158,7 +161,7 @@
     }
     .about-person-avatar {
       width: 104px; height: 104px; border-radius: 50%;
-      display: grid; place-items: center;
+      display: grid; place-items: center; overflow: hidden; padding: 0;
       background: linear-gradient(135deg, #ffd166, var(--gold-2));
       color: var(--navy); font-family: "Baloo 2", sans-serif; font-size: 54px; font-weight: 800;
       box-shadow: 0 14px 30px rgba(255,183,3,.28);
@@ -289,9 +292,9 @@
         <span class="chip">Why it exists</span>
         <h2>One place instead of twenty tabs.</h2>
         <p>Board papers are scattered across chats, blurry photos and dead links. PaperBuddy puts them in one place, adds a real viewer, and lets students practise instead of only reading.</p>
-        <p>It stays free to browse and independent — not affiliated with, endorsed by, or operated by any board.</p>
+        <p>It is completely free to use - no money is taken anywhere, including Studify AI - and independent: not affiliated with, endorsed by, or operated by any board.</p>
         <div class="about-signature">
-          <span class="about-mini-avatar">M</span>
+          <span class="about-mini-avatar"><img src="assets/musab-logo.webp" alt="PaperBuddy gold emblem - Musab Hussain"></span>
           <div><strong>Musab Hussain</strong><span>Student builder</span></div>
         </div>
       </div>
@@ -349,7 +352,7 @@
         <p>No board affiliation. No pretending the AI is always right.</p>
       </div>
       <div class="about-principle-grid">
-        <div class="about-principle reveal"><span>01</span><h3>Free to browse</h3><p>Browsing is free. An account saves progress and unlocks papers, practice and Studify chat.</p></div>
+        <div class="about-principle reveal"><span>01</span><h3>Everything is free</h3><p>Papers, practice, flashcards, the formula sheet and Studify AI are all free. No money is taken anywhere on the site, and the AI and hosting are funded by Musab Hussain.</p></div>
         <div class="about-principle reveal"><span>02</span><h3>Independent</h3><p>Not affiliated with, endorsed by, or operated by ZUEB or BIEK.</p></div>
         <div class="about-principle reveal"><span>03</span><h3>Exam-aware</h3><p>Explanations use board terminology, marks and the way questions are actually worded.</p></div>
         <div class="about-principle reveal"><span>04</span><h3>Honest about AI</h3><p>Studify can make mistakes. Important answers should be checked against your textbook.</p></div>
@@ -397,7 +400,7 @@
 
     <section class="about-section">
       <div class="about-person reveal">
-        <span class="about-person-avatar">M</span>
+        <span class="about-person-avatar"><img src="assets/musab-logo.webp" alt="PaperBuddy gold emblem - Musab Hussain"></span>
         <div class="about-person-copy">
           <span class="chip chip-gold">The person behind it</span>
           <h2>Musab Hussain</h2>
@@ -418,9 +421,13 @@
         <h2>A few straight questions</h2>
       </div>
       <div class="about-faq reveal">
+        <details open>
+          <summary>Is everything on PaperBuddy free?<span>+</span></summary>
+          <p>Yes - everything is free of cost. Papers, practice, flashcards, the formula sheet and Studify AI chat all cost nothing, and no money is taken anywhere on the site. There are no subscriptions and no hidden charges. The AI and hosting are funded personally by Musab Hussain.</p>
+        </details>
         <details>
-          <summary>Is PaperBuddy free?<span>+</span></summary>
-          <p>Browsing is free. An account saves your progress and opens papers, practice and Studify chat.</p>
+          <summary>Who pays for the AI and hosting?<span>+</span></summary>
+          <p>Musab Hussain personally funds the AI usage and hosting so students can use the whole site without paying. The AI is free for everyone.</p>
         </details>
         <details>
           <summary>Is it official?<span>+</span></summary>
