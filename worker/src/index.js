@@ -1534,6 +1534,26 @@ async function handleApi(req, env, url) {
     return json({ ok: true, id: newId, title });
   }
 
+  if (path === "/voice/transcribe" && method === "POST") {
+    const user = await currentUser(req, env);
+    if (!user) return bad("Sign in.", 401);
+    if (!env.AI) return bad("Speech recognition is not configured.", 503);
+    const buf = await req.arrayBuffer();
+    if (!buf || buf.byteLength < 800) return bad("No audio was received.", 400);
+    if (buf.byteLength > 3 * 1024 * 1024) return bad("Keep each voice clip under 30 seconds.", 413);
+    try {
+      const out = await env.AI.run("@cf/openai/whisper", {
+        audio: [...new Uint8Array(buf)],
+      });
+      return json({ text: String(out && out.text || "").trim() });
+    } catch (e) {
+      return json({
+        error: "transcription_failed",
+        detail: String(e && e.message || e).slice(0, 160),
+      }, 502);
+    }
+  }
+
   if (path === "/search" && method === "GET") {
     const user = await currentUser(req, env);
     if (!user) return json({ chats: [] });
@@ -2201,7 +2221,7 @@ export default {
 
     // Force a fresh shell for the chat after a deploy. Installed PWAs can
     // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
-    const shellVersion = "20261208ai";
+    const shellVersion = "20261208al";
     if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
       const target = new URL(url);
       target.searchParams.set("v", shellVersion);

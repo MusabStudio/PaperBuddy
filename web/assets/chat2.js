@@ -2081,6 +2081,14 @@
   let voiceUtterances = 0;
   let voiceChosenVoice = null;
   let voiceBotBubble = null;
+  let voiceRecording = false;
+  let voiceMediaRecorder = null;
+  let voiceMediaStream = null;
+  let voiceChunks = [];
+  let voiceRecordTimer = 0;
+  let voiceVadTimer = 0;
+  let voiceAudioCtx = null;
+  const MediaRecClass = window.MediaRecorder;
 
   try {
     voiceGrammar = localStorage.getItem("pb_voice_grammar") !== "0";
@@ -2223,9 +2231,194 @@
     voiceMicEl?.setAttribute("aria-label", "Start listening");
   }
 
+  function voiceFallbackAvailable() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && MediaRecClass);
+  }
+
+  function voiceCancelRecording() {
+    clearTimeout(voiceRecordTimer);
+    if (voiceMediaRecorder) {
+      try {
+        voiceMediaRecorder.onstop = null;
+        voiceMediaRecorder.stop();
+      } catch {}
+      voiceMediaRecorder = null;
+    }
+    clearInterval(voiceVadTimer);
+    voiceVadTimer = 0;
+    if (voiceAudioCtx) {
+      try { voiceAudioCtx.close(); } catch {}
+      voiceAudioCtx = null;
+    }
+    if (voiceMediaStream) {
+      voiceMediaStream.getTracks().forEach((track) => {
+        try { track.stop(); } catch {}
+      });
+      voiceMediaStream = null;
+    }
+    voiceRecording = false;
+    voiceMicEl?.classList.remove("listening");
+    voiceMicEl?.setAttribute("aria-label", SpeechClass ? "Start listening" : "Start recording");
+  }
+
+  async function voiceStartRecording() {
+    if (!voiceOpen || voiceSending || voiceRecording) return;
+    if (!voiceFallbackAvailable()) {
+      voiceStatus("Voice input isn't available in this browser. Type below.");
+      voiceInputEl?.focus();
+      return;
+    }
+    voiceFatalError = false;
+    voiceSetStatusError(false);
+    voiceOrbState("thinking");
+    voiceStatus("Requesting microphone permission...");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      voiceMediaStream = stream;
+      const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+      let mime = "";
+      for (const type of types) {
+        try {
+          if (MediaRecClass.isTypeSupported && MediaRecClass.isTypeSupported(type)) { mime = type; break; }
+        } catch {}
+      }
+      const rec = new MediaRecClass(stream, mime ? { mimeType: mime } : undefined);
+      voiceChunks = [];
+      rec.ondataavailable = (event) => {
+        if (event.data && event.data.size) voiceChunks.push(event.data);
+      };
+      rec.onstop = async () => {
+        clearTimeout(voiceRecordTimer);
+        clearInterval(voiceVadTimer);
+        voiceVadTimer = 0;
+        if (voiceAudioCtx) {
+          try { voiceAudioCtx.close(); } catch {}
+          voiceAudioCtx = null;
+        }
+        const type = rec.mimeType || mime || "audio/webm";
+        const blob = new Blob(voiceChunks, { type });
+        voiceChunks = [];
+        voiceMediaRecorder = null;
+        if (voiceMediaStream) {
+          voiceMediaStream.getTracks().forEach((track) => {
+            try { track.stop(); } catch {}
+          });
+          voiceMediaStream = null;
+        }
+        voiceRecording = false;
+        voiceMicEl?.classList.remove("listening");
+        voiceMicEl?.setAttribute("aria-label", "Start recording");
+        if (blob.size < 800) {
+          voiceOrbState(null);
+          voiceStatus("I didn't catch any audio. Tap the mic to try again, or type below.");
+          return;
+        }
+        await voiceTranscribe(blob);
+      };
+      rec.onerror = () => {
+        voiceRecording = false;
+        voiceSetStatusError(true);
+        voiceOrbState(null);
+        voiceStatus("Recording failed. Tap the mic to try again.");
+      };
+      rec.start(200);
+      voiceMediaRecorder = rec;
+      voiceRecording = true;
+      voiceMicEl?.classList.add("listening");
+      voiceMicEl?.setAttribute("aria-label", "Stop recording and send");
+      voiceOrbState("listening");
+      voiceStatus("Recording... pause when you're done, or tap the mic.");
+      clearTimeout(voiceRecordTimer);
+      voiceRecordTimer = setTimeout(() => {
+        if (voiceRecording) voiceStopRecording();
+      }, 30000);
+      // Lightweight hands-free stop: after speech, 1.2s of silence sends the clip.
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          voiceAudioCtx = new AudioCtx();
+          const source = voiceAudioCtx.createMediaStreamSource(stream);
+          const analyser = voiceAudioCtx.createAnalyser();
+          analyser.fftSize = 1024;
+          source.connect(analyser);
+          const data = new Uint8Array(analyser.fftSize);
+          let heard = false;
+          let lastVoiceAt = Date.now();
+          const startedAt = Date.now();
+          clearInterval(voiceVadTimer);
+          voiceVadTimer = setInterval(() => {
+            if (!voiceRecording) return;
+            analyser.getByteTimeDomainData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) {
+              const v = (data[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.sqrt(sum / data.length);
+            if (rms > 0.035) { heard = true; lastVoiceAt = Date.now(); }
+            if (heard && Date.now() - lastVoiceAt > 1200) voiceStopRecording();
+            if (Date.now() - startedAt > 30000) voiceStopRecording();
+          }, 100);
+        }
+      } catch {}
+    } catch (err) {
+      voiceFatalError = true;
+      voiceSetStatusError(true);
+      voiceOrbState(null);
+      const name = err && err.name;
+      if (name === "NotFoundError") {
+        voiceStatus("No microphone was found on this device. Type below instead.");
+      } else if (name === "NotReadableError") {
+        voiceStatus("The microphone is busy in another app. Close it, then tap the mic.");
+      } else {
+        voiceStatus("Microphone permission is blocked. Click the lock icon in the address bar, allow the microphone, then tap the mic.");
+      }
+    }
+  }
+
+  function voiceStopRecording() {
+    if (!voiceMediaRecorder || !voiceRecording) return;
+    voiceMicEl?.classList.remove("listening");
+    voiceMicEl?.setAttribute("aria-label", "Start recording");
+    voiceOrbState("thinking");
+    voiceStatus("Transcribing...");
+    try { voiceMediaRecorder.stop(); } catch {}
+  }
+
+  async function voiceTranscribe(blob) {
+    voiceSending = true;
+    voiceOrbState("thinking");
+    voiceSetStatusError(false);
+    voiceStatus("Transcribing...");
+    try {
+      const res = await fetch("/api/voice/transcribe", {
+        method: "POST",
+        headers: { "content-type": blob.type || "audio/webm" },
+        credentials: "same-origin",
+        body: blob,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.text) {
+        throw new Error(data.detail || data.error || "No speech was detected.");
+      }
+      voiceSending = false;
+      voiceCommit(data.text);
+    } catch (e) {
+      voiceSending = false;
+      voiceSetStatusError(true);
+      voiceOrbState(null);
+      voiceStatus("I couldn't transcribe that. Tap the mic to try again, or type below.");
+    }
+  }
+
   function voiceResumeListening() {
     if (!voiceOpen || voiceSending || voiceListening) return;
     if (voiceSynth && (voiceSynth.speaking || voiceSynth.pending)) return;
+    if (!SpeechClass) {
+      voiceOrbState(null);
+      voiceStatus(voiceFallbackAvailable() ? "Tap the mic to record again." : "Type a message below.");
+      return;
+    }
     clearTimeout(voiceRestartTimer);
     voiceRestartTimer = setTimeout(() => {
       if (voiceOpen && !voiceSending && !voiceListening) voiceStartRecognition();
@@ -2237,8 +2430,12 @@
     voiceFatalError = false;
     voiceSetStatusError(false);
     if (!SpeechClass) {
-      voiceStatus("Speech recognition isn't available in this browser. Type below.");
-      voiceInputEl?.focus();
+      if (!voiceFallbackAvailable()) {
+        voiceStatus("Voice input isn't available in this browser. Type below.");
+        voiceInputEl?.focus();
+        return;
+      }
+      await voiceStartRecording();
       return;
     }
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -2354,6 +2551,7 @@
     clearTimeout(voiceSilenceTimer);
     voiceFinalText = "";
     voiceStopRecognition();
+    voiceCancelRecording();
     voiceStopSpeaking();
     voiceSending = true;
     voiceSpeakBuf = "";
@@ -2437,6 +2635,7 @@
     voiceFatalError = false;
     voiceSetStatusError(false);
     voiceStopRecognition();
+    voiceCancelRecording();
     voiceStopSpeaking();
     if (voiceModeEl) voiceModeEl.hidden = true;
     document.body.classList.remove("voice-open");
@@ -2456,6 +2655,10 @@
   }
   if (voiceMicEl) {
     voiceMicEl.addEventListener("click", () => {
+      if (voiceRecording) {
+        voiceStopRecording();
+        return;
+      }
       if (voiceListening) {
         voiceStopRecognition();
         voiceOrbState(null);
@@ -2469,7 +2672,7 @@
       voiceFatalError = false;
       voiceSetStatusError(false);
       voiceOrbState("listening");
-      voiceStatus("Listening...");
+      voiceStatus(SpeechClass ? "Listening..." : "Starting recording...");
       voiceEnsureMic();
     });
   }
