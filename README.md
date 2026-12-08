@@ -267,7 +267,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **DOCX reading** | Extracted text + original DOCX download |
 | **Media library** | Per-chat and all-chat views for images, PDFs and DOCX, sorted newest first |
 | **AI chat titles** | The model writes a short title from the conversation instead of using the first few words |
-| **First-chat greeting** | Starter suggestions on the first chat, then a deeper time-aware greeting with Spanish lines |
+| **First-chat greeting** | Starter suggestions on the first chat, then a deeper bilingual greeting card that flips to English |
 | **Chat sharing** | Public read-only link, copy/open/disable |
 | **Media sharing** | Stable `/vps/media/<id>` links for images and documents |
 | **Flashcards** | 12 cards per subject, flip and shuffle |
@@ -623,7 +623,8 @@ docs/                       research, prompts and README assets
 - **Media library:** images, PDFs and DOCX share one `chat_images` table with `kind`, `file_id`, `name` and `pages`; the `Media` modal shows the right card for each.
 - **VPS folders:** new files go to `images/`, `pdf/` and `docs/`; older files in the root are still served.
 - **AI titles:** a small model call writes a 3-6 word title for a new chat; the first-4-words fallback is only used if that call fails.
-- **Greeting:** the first chat shows starter suggestions; later new chats show one of 20 deeper time-aware sentences with the student's name, a Spanish subtitle rotation, and a serif card.
+- **Greeting:** the first chat shows starter suggestions; later new chats show one of 20 deeper time-aware sentences with the student's name. The card starts in Spanish and flips to the English version on click, with a paired subtitle.
+- **Update safety:** HTML and `sw.js` are served with `cache-control: no-store`, chat scripts are versioned, and the service worker clears old caches, fetches the shell with `no-store`, and reloads once when a new worker takes control.
 - **Standalone layout:** `body.chat-page` is a flex column at `100dvh`; the composer respects `env(safe-area-inset-bottom)` and the top bar respects the top inset, so installed PWAs and phones with system bars keep the composer visible.
 - **Visual follow-ups:** a text follow-up in an image chat reuses the latest image(s) in the vision request, so “solve question 7” still sees the page.
 - **Multi-question pages:** the model lists visible question numbers and asks which one to start with; it does not attempt every question or invent numbers.
