@@ -641,7 +641,7 @@ docs/                       research, prompts and README assets
 - **VPS folders:** new files go to `images/`, `pdf/` and `docs/` (all document formats); older files in the root are still served.
 - **AI titles:** a small model call writes a 3-6 word title for a new chat; the first-4-words fallback is only used if that call fails.
 - **Greeting:** the first chat shows starter suggestions; later new chats show one of 20 deeper time-aware sentences with the student's name. The card starts in English and flips to the Spanish version on click, with a paired subtitle.
-- **Voice mode:** the mic beside Send opens a full-screen voice room. Browser speech recognition handles live speech; when it is unavailable, MediaRecorder records the clip and `/api/voice/transcribe` transcribes it with Cloudflare Workers AI Whisper. Spoken replies use the device's built-in speech synthesis, so no ElevenLabs or other paid voice API is required. A grammar coach can correct spoken mistakes while the student talks.
+- **Voice mode:** the mic beside Send opens a full-screen voice room with a Crystalized Ball orb. The student avatar appears above their spoken turns and Studify's Z avatar below the AI replies. Browser speech recognition handles live speech; when it is unavailable, MediaRecorder records the clip and `/api/voice/transcribe` transcribes it with Cloudflare Workers AI Whisper. Spoken replies use the device's built-in speech synthesis, so no ElevenLabs or other paid voice API is required. A grammar coach can correct spoken mistakes while the student talks.
 - **Branching:** `POST /api/chat2/:id/branch` copies the chat title, curriculum fields, messages and media rows into a new chat titled `Branch · ...`. The original chat is untouched, so a student can explore a side question without losing the main thread.
 - **Retry:** the end-of-chat menu calls the normal streaming endpoint with `regenerate: true`; the last answer is removed from the chat and replaced by a fresh response.
 - **Pinning:** `chats.pinned` is returned by the list and search APIs; both queries order by `pinned DESC, updated_at DESC`. The sidebar pin control calls `POST /api/chat2/:id/pin` and keeps the pin visible on the row.
@@ -688,6 +688,7 @@ python scripts/build_gallery.py
 - DOCX parsing: Mammoth
 - Edge platform: Cloudflare Workers + D1
 - Design inspiration: React Bits, Kokonut UI, Aceternity, Watermelon UI
+- Voice orb: Crystalized Ball by React Bits (vanilla WebGL port)
 
 ---
 
