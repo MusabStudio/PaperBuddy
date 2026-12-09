@@ -1968,8 +1968,19 @@
       font-size: 15px; font-weight: 800; line-height: 1;
       box-shadow: 0 0 0 2px rgba(255,255,255,.08);
     }
+    .voice-orb.crystal-active {
+      background: transparent !important;
+      box-shadow: none;
+      overflow: visible;
+    }
+    .voice-orb.crystal-active::before,
+    .voice-orb.crystal-active .orb-blob,
+    .voice-orb.crystal-active .orb-shine { display: none !important; }
+    .voice-orb.crystal-active canvas {
+      display: block; width: 100% !important; height: 100% !important;
+    }
     .voice-orb {
-      width: clamp(126px, 15vw, 184px); aspect-ratio: 1;
+      width: clamp(150px, 17vw, 230px); aspect-ratio: 1;
       margin: 8px auto 4px; flex: 0 0 auto; position: relative;
       border-radius: 50%; overflow: hidden; isolation: isolate;
       background: radial-gradient(circle at 50% 55%, #113a7f 0%, #071a3d 68%, #030b1b 100%);
@@ -2109,7 +2120,7 @@
     @media (max-width: 600px) {
       .voice-mode { padding-top: 16px; }
       .voice-msg { max-width: 88%; font-size: 13.5px; }
-      .voice-orb { width: 112px; }
+      .voice-orb { width: 148px; }
       .voice-brand { font-size: 15px; }
       .voice-bar input { font-size: 13px; }
     }
@@ -2389,7 +2400,7 @@
   </div>
 
   <script src="assets/library.js"></script>
-  <script src="assets/site.js?v=20261208am"></script>
+  <script src="assets/site.js?v=20261208ap"></script>
   <script src="assets/glass.js"></script>
   <script src="assets/widget.js"></script>
   <script src="assets/premium.js"></script>
@@ -2401,6 +2412,6 @@
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="assets/chat2.js?v=20261208am"></script>
+  <script src="assets/chat2.js?v=20261208ap"></script>
 </body>
 </html>

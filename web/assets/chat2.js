@@ -2086,6 +2086,10 @@
   let voiceMediaStream = null;
   let voiceChunks = [];
   let voiceRecordTimer = 0;
+  let crystalBall = null;
+  let crystalLoading = false;
+  let crystalFailed = false;
+  let crystalState = "idle";
   let voiceVadTimer = 0;
   let voiceAudioCtx = null;
   const MediaRecClass = window.MediaRecorder;
@@ -2102,11 +2106,72 @@
     if (voiceStatusEl) voiceStatusEl.classList.toggle("error", !!on);
   }
 
+  const CRYSTAL_COLORS = {
+    idle: "#F25BD0",
+    listening: "#F25BD0",
+    thinking: "#9478FF",
+    speaking: "#FFB703",
+  };
+
+  function setCrystalState(state) {
+    crystalState = state || "idle";
+    if (crystalBall) crystalBall.setColor(CRYSTAL_COLORS[crystalState] || CRYSTAL_COLORS.idle);
+  }
+
+  async function mountCrystalBall() {
+    if (!voiceOrbEl || crystalBall || crystalLoading) return;
+    crystalLoading = true;
+    try {
+      const mod = await import("/assets/crystal-ball.js");
+      if (!voiceOrbEl || !mod || typeof mod.createCrystalBall !== "function") {
+        crystalFailed = true;
+        return;
+      }
+      crystalBall = mod.createCrystalBall(voiceOrbEl, {
+        preset: "plasma",
+        color: CRYSTAL_COLORS.idle,
+        theme: "dark",
+        size: 0.8,
+        crackle: 0.85,
+        fill: 0.5,
+        particleCount: window.innerWidth < 700 ? 6500 : 11000,
+        interactive: true,
+        hoverStrength: 0.7,
+        intro: true,
+      });
+      if (!crystalBall || !voiceOrbEl.querySelector("canvas")) {
+        crystalBall = null;
+        crystalFailed = true;
+        return;
+      }
+      voiceOrbEl.classList.add("crystal-active");
+      crystalBall.setColor(CRYSTAL_COLORS[crystalState] || CRYSTAL_COLORS.idle);
+    } catch {
+      crystalFailed = true;
+      crystalBall = null;
+    } finally {
+      crystalLoading = false;
+    }
+  }
+
+  function unmountCrystalBall() {
+    if (crystalBall) {
+      try { crystalBall.destroy(); } catch {}
+      crystalBall = null;
+    }
+    crystalFailed = false;
+    if (voiceOrbEl) {
+      voiceOrbEl.classList.remove("crystal-active");
+      voiceOrbEl.querySelectorAll("canvas").forEach((canvas) => canvas.remove());
+    }
+  }
+
   function voiceOrbState(state) {
     if (!voiceOrbEl) return;
     voiceOrbEl.classList.toggle("listening", state === "listening");
     voiceOrbEl.classList.toggle("speaking", state === "speaking");
     voiceOrbEl.classList.toggle("thinking", state === "thinking");
+    setCrystalState(state);
   }
 
   function voiceScroll() {
@@ -2657,6 +2722,7 @@
     voiceSetStatusError(false);
     voiceStatus("Tap Allow when your browser asks for the microphone.");
     setTimeout(voiceEnsureMic, 250);
+    setTimeout(mountCrystalBall, 900);
   }
 
   function voiceCloseMode() {
@@ -2667,6 +2733,7 @@
     voiceStopRecognition();
     voiceCancelRecording();
     voiceStopSpeaking();
+    unmountCrystalBall();
     if (voiceModeEl) voiceModeEl.hidden = true;
     document.body.classList.remove("voice-open");
     voiceOrbState(null);
