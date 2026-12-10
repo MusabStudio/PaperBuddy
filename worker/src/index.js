@@ -1016,6 +1016,7 @@ async function handleApi(req, env, url) {
     const think = !!body.think;
     const voiceMode = !!body.voice;
     const grammarCoach = !!body.grammar;
+    const voiceRoman = !!body.voiceRoman;
     const curriculum = String(body.curriculum || "").trim();
     const rawImages = Array.isArray(body.images) ? body.images : (body.image ? [body.image] : []);
     const rawDocs = Array.isArray(body.documents) ? body.documents : [];
@@ -1110,6 +1111,7 @@ async function handleApi(req, env, url) {
       think,
       voice: voiceMode,
       grammar: grammarCoach,
+      voiceRoman,
     };
     const maxOut = voiceMode ? 900 : (think ? 4096 : 1800);
     const maxRounds = voiceMode ? 0 : (think ? 2 : 0);
@@ -1541,10 +1543,18 @@ async function handleApi(req, env, url) {
     const buf = await req.arrayBuffer();
     if (!buf || buf.byteLength < 800) return bad("No audio was received.", 400);
     if (buf.byteLength > 3 * 1024 * 1024) return bad("Keep each voice clip under 30 seconds.", 413);
+    const voiceLang = String(req.headers.get("x-voice-lang") || "").toLowerCase();
+    const input = { audio: [...new Uint8Array(buf)] };
+    if (voiceLang === "ur" || voiceLang === "en") input.language = voiceLang;
     try {
-      const out = await env.AI.run("@cf/openai/whisper", {
-        audio: [...new Uint8Array(buf)],
-      });
+      let out;
+      try {
+        out = await env.AI.run("@cf/openai/whisper", input);
+      } catch (err) {
+        if (!input.language) throw err;
+        delete input.language;
+        out = await env.AI.run("@cf/openai/whisper", input);
+      }
       return json({ text: String(out && out.text || "").trim() });
     } catch (e) {
       return json({
@@ -2221,7 +2231,7 @@ export default {
 
     // Force a fresh shell for the chat after a deploy. Installed PWAs can
     // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
-    const shellVersion = "20261208ap";
+    const shellVersion = "20261208aq";
     if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
       const target = new URL(url);
       target.searchParams.set("v", shellVersion);

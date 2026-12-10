@@ -1702,7 +1702,7 @@
         headers: { "content-type": "application/json" },
         credentials: "same-origin",
         signal: ac.signal,
-        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, images, documents, think: voice ? false : thinkMode, curriculum, voice: !!voice, grammar: !!(voice && voice.grammar) }),
+        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, images, documents, think: voice ? false : thinkMode, curriculum, voice: !!voice, grammar: !!(voice && voice.grammar), voiceRoman: !!(voice && voice.roman) }),
       });
 
       const ctype = res.headers.get("content-type") || "";
@@ -2064,6 +2064,7 @@
   const voiceInputEl = $("voiceInput");
   const voiceFormEl = $("voiceForm");
   const voiceGrammarEl = $("voiceGrammar");
+  const voiceLangEl = $("voiceLang");
   const voiceBtnEl = $("voiceBtn");
   const SpeechClass = window.SpeechRecognition || window.webkitSpeechRecognition;
   const voiceSynth = window.speechSynthesis;
@@ -2072,6 +2073,10 @@
   let voiceListening = false;
   let voiceSending = false;
   let voiceGrammar = true;
+  let voiceLanguage = "auto";
+  let voiceUrduVoice = null;
+  let voiceEnglishVoice = null;
+  let voiceInterim = null;
   let voiceFatalError = false;
   let voiceRec = null;
   let voiceFinalText = "";
@@ -2096,6 +2101,8 @@
 
   try {
     voiceGrammar = localStorage.getItem("pb_voice_grammar") !== "0";
+    const storedLang = localStorage.getItem("pb_voice_language");
+    if (["auto", "en", "ur"].includes(storedLang)) voiceLanguage = storedLang;
   } catch {}
 
   function voiceStatus(text) {
@@ -2231,10 +2238,37 @@
     if (!voiceSynth || !voiceSynth.getVoices) return;
     const voices = voiceSynth.getVoices() || [];
     const english = voices.filter((v) => /^en([-_]|$)/i.test(v.lang || ""));
-    voiceChosenVoice = english.find((v) => /natural|online|google|aria|jenny|samantha|zira/i.test(v.name || ""))
-      || english[0]
-      || voices[0]
-      || null;
+    const score = (v) => {
+      const name = String(v.name || "").toLowerCase();
+      let n = 0;
+      if (/natural|online/.test(name)) n += 8;
+      if (/aria|jenny|samantha|ava|allison|serena|google/.test(name)) n += 4;
+      if (/^en-in/i.test(v.lang || "")) n += 2;
+      if (/^en-gb/i.test(v.lang || "")) n += 1;
+      return n;
+    };
+    english.sort((a, b) => score(b) - score(a));
+    voiceEnglishVoice = english[0] || voices[0] || null;
+    voiceChosenVoice = voiceEnglishVoice;
+    voiceUrduVoice = voices.find((v) => /^ur([-_]|$)/i.test(v.lang || "") || /urdu|uzma/i.test(v.name || "")) || null;
+  }
+
+  function voiceRecognitionLang() {
+    if (voiceLanguage === "ur") return "ur-PK";
+    if (voiceLanguage === "en") return "en-US";
+    const locale = navigator.language || "en-US";
+    return /^ur([-_]|$)/i.test(locale) ? "ur-PK" : "en-US";
+  }
+
+  function applyVoiceLanguage() {
+    if (voiceLangEl) voiceLangEl.value = voiceLanguage;
+    try { localStorage.setItem("pb_voice_language", voiceLanguage); } catch {}
+  }
+  applyVoiceLanguage();
+
+  function removeVoiceInterim() {
+    if (voiceInterim && voiceInterim.parentElement) voiceInterim.parentElement.remove();
+    voiceInterim = null;
   }
   if (voiceSynth) {
     voicePickVoice();
@@ -2258,10 +2292,15 @@
   function voiceEnqueueSentence(sentence) {
     const clean = voicePlain(sentence);
     if (!clean || !voiceSynth) return;
+    const isUrdu = /[\u0600-\u06FF]/.test(clean);
+    const voice = isUrdu ? (voiceUrduVoice || voiceEnglishVoice) : voiceEnglishVoice;
     voiceUtterances += 1;
     const utterance = new SpeechSynthesisUtterance(clean);
-    if (voiceChosenVoice) utterance.voice = voiceChosenVoice;
-    utterance.rate = 1.02;
+    if (voice) utterance.voice = voice;
+    utterance.lang = isUrdu
+      ? (voiceUrduVoice ? voiceUrduVoice.lang : "ur-PK")
+      : ((voice && voice.lang) || "en-US");
+    utterance.rate = isUrdu ? 0.96 : 1.03;
     utterance.pitch = 1;
     utterance.volume = 1;
     utterance.onstart = () => {
@@ -2295,6 +2334,14 @@
       if (sentence) voiceEnqueueSentence(sentence);
     }
     voiceSpeakBuf = voiceSpeakBuf.slice(last);
+    if (voiceSpeakBuf.length > 140) {
+      const cut = Math.max(voiceSpeakBuf.lastIndexOf(" "), voiceSpeakBuf.lastIndexOf(","), voiceSpeakBuf.lastIndexOf(";"));
+      if (cut > 70) {
+        const chunk = voiceSpeakBuf.slice(0, cut + 1).trim();
+        voiceSpeakBuf = voiceSpeakBuf.slice(cut + 1);
+        if (chunk) voiceEnqueueSentence(chunk);
+      }
+    }
   }
 
   function voiceFlushSpeech() {
@@ -2486,9 +2533,12 @@
     voiceSetStatusError(false);
     voiceStatus("Transcribing...");
     try {
+      const headers = { "content-type": blob.type || "audio/webm" };
+      if (voiceLanguage === "ur") headers["x-voice-lang"] = "ur";
+      else if (voiceLanguage === "en") headers["x-voice-lang"] = "en";
       const res = await fetch("/api/voice/transcribe", {
         method: "POST",
-        headers: { "content-type": blob.type || "audio/webm" },
+        headers,
         credentials: "same-origin",
         body: blob,
       });
@@ -2572,7 +2622,7 @@
       const rec = new SpeechClass();
       rec.continuous = true;
       rec.interimResults = true;
-      rec.lang = "en-US";
+      rec.lang = voiceRecognitionLang();
       rec.maxAlternatives = 1;
       rec.onstart = () => {
         voiceListening = true;
@@ -2591,8 +2641,17 @@
           if (result.isFinal) final += transcript;
           else interim += transcript;
         }
-        if (interim) voiceStatus("Listening: " + interim.trim());
+        if (interim) {
+          const provisional = interim.trim();
+          voiceStatus("Listening: " + provisional);
+          if (provisional) {
+            if (!voiceInterim) voiceInterim = voiceBubble("user", provisional, true);
+            else voiceInterim.textContent = provisional;
+            voiceScroll();
+          }
+        }
         if (final) {
+          removeVoiceInterim();
           voiceFinalText = (voiceFinalText + " " + final).trim();
           voiceStatus("Listening...");
           clearTimeout(voiceSilenceTimer);
@@ -2644,6 +2703,7 @@
     const clean = String(text || "").trim();
     if (!clean || voiceSending || streaming) return;
     clearTimeout(voiceSilenceTimer);
+    removeVoiceInterim();
     voiceFinalText = "";
     voiceStopRecognition();
     voiceCancelRecording();
@@ -2658,6 +2718,7 @@
 
     const voiceObserver = {
       grammar: voiceGrammar,
+      roman: !voiceUrduVoice,
       onToken: (delta) => {
         if (!voiceBotBubble) voiceBotBubble = voiceBubble("bot", "");
         if (voiceBotBubble) voiceBotBubble.textContent += delta;
@@ -2748,6 +2809,19 @@
     voiceGrammarEl.addEventListener("click", () => {
       voiceGrammar = !voiceGrammar;
       voiceUpdateGrammar();
+    });
+  }
+  if (voiceLangEl) {
+    voiceLangEl.value = voiceLanguage;
+    voiceLangEl.addEventListener("change", () => {
+      voiceLanguage = voiceLangEl.value || "auto";
+      applyVoiceLanguage();
+      if (!voiceOpen || voiceSending) return;
+      if (voiceRecording) voiceCancelRecording();
+      if (voiceListening) voiceStopRecognition();
+      voiceOrbState("listening");
+      voiceStatus(voiceLanguage === "ur" ? "اردو کے لیے تیار ہوں..." : "Listening...");
+      voiceEnsureMic();
     });
   }
   if (voiceMicEl) {

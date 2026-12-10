@@ -1925,6 +1925,15 @@
     .voice-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 0 0 auto; }
     .voice-brand { display: flex; align-items: center; gap: 8px; font-family: "Baloo 2", sans-serif; font-size: 16px; color: #fff; }
     .voice-dot { width: 8px; height: 8px; border-radius: 50%; background: #4f8cff; box-shadow: 0 0 12px #4f8cff; }
+    .voice-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .voice-lang {
+      height: 30px; padding: 0 10px;
+      border-radius: 999px; border: 1px solid #2b3140;
+      background: #101116; color: #cfe0ff;
+      font: inherit; font-size: 11px; font-weight: 600;
+      cursor: pointer; outline: none;
+    }
+    .voice-lang:focus { border-color: #4f8cff; }
     .voice-grammar {
       display: inline-flex; align-items: center; gap: 6px;
       padding: 7px 12px; border-radius: 999px;
@@ -2305,10 +2314,17 @@
   <div class="voice-mode" id="voiceMode" hidden>
     <div class="voice-head">
       <div class="voice-brand"><span class="voice-dot"></span><strong>Studify Voice</strong></div>
-      <button class="voice-grammar on" id="voiceGrammar" type="button" aria-pressed="true" title="Correct my grammar while I speak">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
-        <span>Grammar coach</span>
-      </button>
+      <div class="voice-head-actions">
+        <select class="voice-lang" id="voiceLang" aria-label="Voice language" title="Language I should understand">
+          <option value="auto">Auto</option>
+          <option value="en">English</option>
+          <option value="ur">اردو</option>
+        </select>
+        <button class="voice-grammar on" id="voiceGrammar" type="button" aria-pressed="true" title="Correct my grammar while I speak">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+          <span>Grammar coach</span>
+        </button>
+      </div>
     </div>
     <div class="voice-log" id="voiceLog" aria-live="polite"></div>
     <div class="voice-orb" id="voiceOrb" aria-hidden="true">
@@ -2400,7 +2416,7 @@
   </div>
 
   <script src="assets/library.js"></script>
-  <script src="assets/site.js?v=20261208ap"></script>
+  <script src="assets/site.js?v=20261208aq"></script>
   <script src="assets/glass.js"></script>
   <script src="assets/widget.js"></script>
   <script src="assets/premium.js"></script>
@@ -2412,6 +2428,6 @@
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="assets/chat2.js?v=20261208ap"></script>
+  <script src="assets/chat2.js?v=20261208aq"></script>
 </body>
 </html>

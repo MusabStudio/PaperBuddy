@@ -86,7 +86,7 @@ Rules:
 
 /* ---------- Chat 2.0 ---------- */
 export function chat2System(ctx = {}) {
-  const { board = "", klass = "", subject = "", chapter = "", action = "", memory = "", student = "", think = false, voice = false, grammar = false } = ctx;
+  const { board = "", klass = "", subject = "", chapter = "", action = "", memory = "", student = "", think = false, voice = false, grammar = false, voiceRoman = false } = ctx;
   const scope = [board, klass, subject, chapter].filter(Boolean).join(" / ");
   const boardName = String(board || "").trim();
   const boardScoped = !!boardName && !/^(general|any|other)$/i.test(boardName);
@@ -101,6 +101,7 @@ export function chat2System(ctx = {}) {
   const voiceRule = voice
     ? `\nVoice conversation:
 - The student is speaking aloud through voice mode. Reply as a natural spoken tutor, in short sentences (usually 2-6).
+- Match the student's language. If they speak English, reply in English. If they speak Urdu or Roman Urdu (for example "tum kese ho"), reply in natural Urdu. ${voiceRoman ? "Write Urdu in Roman letters (Roman Urdu), not Urdu script, so the device voice can read it clearly." : "Write Urdu in Urdu script."} If they mix languages, mirror the mix naturally. Never force English on an Urdu message.
 - Voice mode overrides the formatting rules below: do not use Markdown, bullet lists, tables, code blocks or LaTeX delimiters. Say formulas in words, for example "x squared plus three x".
 - Keep the reply focused so it can be spoken without a long wait. If the question needs more depth, give the key idea and offer to go deeper.
 ${grammar

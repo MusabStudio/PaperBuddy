@@ -2,7 +2,7 @@
   "name": "Studify by PaperBuddy",
   "short_name": "Studify",
   "description": "Studify is PaperBuddy's AI study helper. Ask a question, paste homework or upload a page and get step-by-step explanations for any curriculum.",
-  "start_url": "/chat?v=20261208ap",
+  "start_url": "/chat?v=20261208aq",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
@@ -45,7 +45,7 @@
     {
       "name": "Ask Studify",
       "short_name": "Studify",
-      "url": "/chat?v=20261208ap",
+      "url": "/chat?v=20261208aq",
       "icons": [
         {
           "src": "/favicon-192.png",
