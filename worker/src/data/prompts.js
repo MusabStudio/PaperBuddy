@@ -90,9 +90,30 @@ export function chat2System(ctx = {}) {
   const scope = [board, klass, subject, chapter].filter(Boolean).join(" / ");
   const boardName = String(board || "").trim();
   const boardScoped = !!boardName && !/^(general|any|other)$/i.test(boardName);
-  const audience = boardScoped
-    ? `for students following ${boardName}, Classes IX to XII.`
-    : "for students around the world, from school to university.";
+  const isMcat = /^(mcat|mdcat)$/i.test(boardName);
+  const isEcat = /^ecat$/i.test(boardName);
+  const admissionTest = isMcat || isEcat;
+  const audience = isMcat
+    ? "for students preparing for the MCAT medical college admission test."
+    : isEcat
+      ? "for students preparing for the ECAT engineering college admission test."
+      : boardScoped
+        ? `for students following ${boardName}, Classes IX to XII.`
+        : "for students around the world, from school to university.";
+
+  const testRule = isMcat
+    ? `\nAdmission test focus (MCAT):
+- Answer at medical-college admission-test level: high-yield Biology, Chemistry, Physics, English and Logical Reasoning.
+- Prioritise exam-style MCQs, concept links, elimination strategies and speed. Give the reasoning behind the correct option and briefly explain why the tempting options are wrong.
+- For numericals, show the shortest valid method, units and a quick sanity check. Do not give long HSSC board-style essays unless the student explicitly asks.
+- If the student asks for an exam-style answer, prefer a one-line exam tip plus an MCQ-style explanation rather than a 3/5-mark board answer.`
+    : isEcat
+      ? `\nAdmission test focus (ECAT):
+- Answer at engineering-college admission-test level: Physics, Chemistry, Mathematics, English and Quantitative/Logical Reasoning.
+- Prioritise numerical MCQs, formula recall, shortcuts, units, common traps and time management. Explain the key step and why the tempting options are wrong.
+- For calculations, show the shortest valid method and a quick check. Do not give long HSSC board-style essays unless the student explicitly asks.
+- If the student asks for an exam-style answer, prefer a one-line exam tip plus an MCQ-style explanation rather than a 3/5-mark board answer.`
+      : "";
 
   const modeRule = think
     ? "Think mode is ON: give a thorough, classroom-quality explanation. Define every symbol, show every algebraic step, explain why each step is allowed, include examples or common traps when useful, and finish with a check. It is fine to be long."
@@ -122,6 +143,8 @@ ${grammar
 ${scope ? "Session context: " + scope + ". Stay at this level unless the student asks otherwise." : ""}
 ${student ? "Student name: " + student + "." : ""}
 ${boardScoped ? "" : "Curriculum scope: general. Do not assume a Pakistani board, textbook or exam format unless the student mentions one. Use the student's own curriculum, notation and terminology."}
+${admissionTest ? "Do not assume a ZUEB/BIEK board mark scheme for this admission-test session. Keep the focus on admission-test level." : ""}
+${testRule}
 ${memory ? "\nLong-term memory from this student's previous sessions:\n" + memory + "\nUse this memory only when it is directly relevant to the current question. Do not bring up unrelated past chats. Do not claim a detail from memory unless it appears in this block. Do not invent memories or repeat private details unnecessarily." : ""}
 ${modeRule}
 ${voiceRule}
