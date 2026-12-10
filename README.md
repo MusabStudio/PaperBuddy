@@ -257,7 +257,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Appearance settings** | Tabbed settings for avatar, frame, banner and chat background |
 | **Owner console** | Session-gated control room with users, looks, chats, stats and the exclusive decoration |
 | **Admin console** | Private key login with avatars, banners, chats, messages and CSV export |
-| **Curriculum aware** | General by default, or ZUEB, BIEK, CBSE, IGCSE, IB, AP |
+| **Curriculum aware** | General by default, ZUEB, BIEK, CBSE, IGCSE, IB, AP, plus MCAT and ECAT admission-test mode |
 | **Studify chat** | Streaming text + vision tutoring, step-by-step method, LaTeX |
 | **Think mode** | One-tap deeper answer: every symbol defined, every step explained, then checked |
 | **Long answers** | Automatic continuation when a response reaches the completion limit |
@@ -299,7 +299,7 @@ flowchart LR
 ```
 
 - **One primary action:** the home page asks a question, not "pick a board first".
-- **Curriculum is a mode, not a wall:** the composer defaults to **General** and offers ZUEB, BIEK, CBSE, IGCSE, IB and AP. The choice is sent with each message, so it can change between questions.
+- **Curriculum is a mode, not a wall:** the composer defaults to **General** and offers ZUEB, BIEK, CBSE, IGCSE, IB, AP, **MCAT** and **ECAT**. The choice is sent with each message, so it can change between questions. Selecting MCAT or ECAT switches the tutor into admission-test mode: high-yield MCQs, shortcuts, traps and speed instead of long board-style answers.
 - **The handoff is small:** the home composer stores the question and opens chat, which sends it automatically. If the student is not signed in, the question is kept through sign-in.
 - **Discoverability:** every page keeps Library and Practice in the top bar; the library and paper pages add an **Ask Studify** strip.
 
@@ -612,7 +612,7 @@ docs/                       research, prompts and README assets
 - [x] Smart auto-scroll that respects user scrolling
 - [x] Automatic continuation for long answers
 - [x] Chat-first home page with library and practice one click away
-- [x] Curriculum selector (General, ZUEB, BIEK, CBSE, IGCSE, IB, AP)
+- [x] Curriculum selector (General, ZUEB, BIEK, CBSE, IGCSE, IB, AP, MCAT, ECAT)
 - [x] Installable home-screen app with a custom install prompt
 - [x] Account-exclusive featured avatar decoration
 - [x] Banners, chat backgrounds and tabbed appearance settings
@@ -654,7 +654,7 @@ docs/                       research, prompts and README assets
 - **Multi-question pages:** the model lists visible question numbers and asks which one to start with; it does not attempt every question or invent numbers.
 - **Smart auto-scroll:** the chat follows new tokens until you scroll up; it resumes following when you return to the bottom.
 - **Front door:** the home page is a Studify composer, not a paper catalogue. The question is handed to chat through a short-lived pending-ask record, so the student lands in the conversation they meant to start.
-- **Curriculum aware, not locked:** each message carries a `curriculum` value. General mode uses international terminology; a board selection injects that board into the system prompt and keeps the paper library one click away.
+- **Curriculum aware, not locked:** each message carries a `curriculum` value. General mode uses international terminology; a board selection injects that board into the system prompt and keeps the paper library one click away. **MCAT** and **ECAT** are special modes: the prompt shifts to medical or engineering admission-test level, favouring exam-style MCQs, elimination strategy and fast numerical methods.
 - **Installable:** a small service worker makes the site installable. On Android the browser's native install prompt is captured and shown as a branded banner; on iPhone the same button opens Share -> Add to Home Screen steps. The prompt is shown once per session and can be dismissed for 14 days.
 - **Exclusive cosmetics:** one account flagged `featured` in D1 can select `frame-featured-ayesha`, a separate Ring of Roses Blue frame with a gold-rose glow and a Featured badge. The server rejects it for every other account, and the general copy of the same rose ring is hidden from the picker. The owner console can grant or remove it.
 - **Appearance settings:** avatar, frame, banner and chat background live on the `users` row (`avatar`, `frame`, `banner`, `chat_bg`, `featured`). The account page uses four tabs: Avatar, Frames, Banner and Chat background.
