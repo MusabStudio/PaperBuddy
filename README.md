@@ -550,7 +550,10 @@ docs/                       research, prompts and README assets
 - Sessions: HttpOnly, Secure, SameSite=Lax cookies
 - Answer keys stay server-side until grading
 - Prompt-injection attempts in answers score 0 and are flagged
-- Admin key stored only as a SHA-256 hash
+- Admin key stored only as a SHA-256 hash, compared in constant time and rate limited
+- Admin sessions use a signed HttpOnly, Secure, SameSite=Strict cookie; the raw key is never stored in the browser
+- Security headers on every response: CSP, HSTS, nosniff, frame-ancestors, Referrer-Policy and Permissions-Policy
+- The CSP blocks inline and third-party scripts; only the site, jsDelivr and esm.sh may load code
 - AI keys live in Worker secrets, never in client code
 - Share tokens are unguessable and read-only
 - Long-term memory is scoped to the signed-in user and never crosses accounts
@@ -655,6 +658,7 @@ docs/                       research, prompts and README assets
 - **Smart auto-scroll:** the chat follows new tokens until you scroll up; it resumes following when you return to the bottom.
 - **Front door:** the home page is a Studify composer, not a paper catalogue. The question is handed to chat through a short-lived pending-ask record, so the student lands in the conversation they meant to start.
 - **Curriculum aware, not locked:** each message carries a `curriculum` value. General mode uses international terminology; a board selection injects that board into the system prompt and keeps the paper library one click away. **MCAT** and **ECAT** are special modes: the prompt shifts to medical or engineering admission-test level, favouring exam-style MCQs, elimination strategy and fast numerical methods.
+- **Admin console:** the key is verified on the server and exchanged for an eight-hour signed HttpOnly cookie. Wrong keys are delayed, capped per IP and returned as 401; the browser never keeps the key itself.
 - **Installable:** a small service worker makes the site installable. On Android the browser's native install prompt is captured and shown as a branded banner; on iPhone the same button opens Share -> Add to Home Screen steps. The prompt is shown once per session and can be dismissed for 14 days.
 - **Exclusive cosmetics:** one account flagged `featured` in D1 can select `frame-featured-ayesha`, a separate Ring of Roses Blue frame with a gold-rose glow and a Featured badge. The server rejects it for every other account, and the general copy of the same rose ring is hidden from the picker. The owner console can grant or remove it.
 - **Appearance settings:** avatar, frame, banner and chat background live on the `users` row (`avatar`, `frame`, `banner`, `chat_bg`, `featured`). The account page uses four tabs: Avatar, Frames, Banner and Chat background.
