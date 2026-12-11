@@ -7,26 +7,30 @@
   const fmt = (t) => t ? new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—";
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
-  function key() { return sessionStorage.getItem("pb_admin") || ""; }
+  function showGate(message) {
+    $("panel").hidden = true;
+    $("gate").hidden = false;
+    $("err").textContent = message || "";
+  }
 
-  async function load() {
+  async function load(initial) {
     $("err").textContent = "";
     try {
       const res = await fetch("/api/admin/overview", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-admin-key": key() },
+        headers: { "content-type": "application/json" },
         body: "{}",
+        credentials: "same-origin",
       });
       if (res.status === 401) throw new Error("Wrong admin key.");
+      if (res.status === 429) throw new Error("Too many attempts. Try again later.");
       if (!res.ok) throw new Error("Server error " + res.status);
       data = await res.json();
       $("gate").hidden = true;
       $("panel").hidden = false;
       render();
     } catch (e) {
-      $("gate").hidden = false;
-      $("panel").hidden = true;
-      $("err").textContent = e.message || "Could not load.";
+      showGate(initial ? "" : (e.message || "Could not load."));
     }
   }
 
@@ -66,15 +70,40 @@
     }).join("") : `<tr><td colspan="10" style="text-align:center;color:#889;padding:20px">No users match.</td></tr>`;
   }
 
-  $("unlock").onclick = () => {
+  async function unlock() {
     const v = $("key").value.trim();
     if (!v) return;
-    sessionStorage.setItem("pb_admin", v);
-    load();
+    $("err").textContent = "";
+    $("unlock").disabled = true;
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ key: v }),
+        credentials: "same-origin",
+      });
+      if (res.status === 401) throw new Error("Wrong admin key.");
+      if (res.status === 429) throw new Error("Too many attempts. Try again in 15 minutes.");
+      if (!res.ok) throw new Error("Server error " + res.status);
+      $("key").value = "";
+      await load();
+    } catch (e) {
+      showGate(e.message || "Could not sign in.");
+    } finally {
+      $("unlock").disabled = false;
+    }
+  }
+
+  $("unlock").onclick = unlock;
+  $("key").addEventListener("keydown", (e) => { if (e.key === "Enter") unlock(); });
+  $("refresh").onclick = () => load();
+  $("lock").onclick = async () => {
+    try {
+      await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" });
+    } catch {}
+    data = null;
+    showGate("");
   };
-  $("key").addEventListener("keydown", (e) => { if (e.key === "Enter") $("unlock").click(); });
-  $("refresh").onclick = load;
-  $("lock").onclick = () => { sessionStorage.removeItem("pb_admin"); $("panel").hidden = true; $("gate").hidden = false; };
   $("search").addEventListener("input", (e) => { q = e.target.value.trim().toLowerCase(); render(); });
   document.querySelectorAll("[data-f]").forEach((b) => {
     b.onclick = () => {
@@ -88,8 +117,9 @@
     try {
       const res = await fetch("/api/admin/cleanup", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-admin-key": key() },
+        headers: { "content-type": "application/json" },
         body: "{}",
+        credentials: "same-origin",
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
@@ -114,5 +144,5 @@
     a.click();
   };
 
-  if (key()) load();
+  load(true);
 })();

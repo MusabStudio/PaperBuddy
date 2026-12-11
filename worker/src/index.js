@@ -45,6 +45,162 @@ const json = (data, status = 200, extra = {}) =>
 
 const bad = (msg, status = 400) => json({ error: msg }, status);
 
+/* ---------------- security headers ---------------- */
+
+const SECURITY_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "content-security-policy": [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    "script-src 'self' https://cdn.jsdelivr.net https://esm.sh",
+    "script-src-attr 'none'",
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob: data:",
+    "connect-src 'self' https://cdn.jsdelivr.net https://esm.sh",
+    "worker-src 'self' blob: https://cdn.jsdelivr.net",
+    "manifest-src 'self'",
+    "frame-src 'none'",
+    "upgrade-insecure-requests",
+  ].join("; "),
+};
+
+function secureResponse(res) {
+  const headers = new Headers(res.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    if (!headers.has(name)) headers.set(name, value);
+  }
+  const body = res.status === 204 || res.status === 304 ? null : res.body;
+  return new Response(body, { status: res.status, statusText: res.statusText, headers });
+}
+
+/* ---------------- admin auth ---------------- */
+
+function timingSafeHex(a, b) {
+  const x = String(a || "").toLowerCase();
+  const y = String(b || "").toLowerCase();
+  if (x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i += 1) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return diff === 0;
+}
+
+async function adminAllowed(env, given) {
+  const value = String(given || "");
+  if (!value) return false;
+  if (env.ADMIN_KEY_HASH) {
+    return timingSafeHex(await sha256hex(value), String(env.ADMIN_KEY_HASH).trim());
+  }
+  if (env.ADMIN_KEY) {
+    return timingSafeHex(await sha256hex(value), await sha256hex(String(env.ADMIN_KEY)));
+  }
+  return false;
+}
+
+async function adminSigningKey(env) {
+  const raw = env.ADMIN_KEY_HASH
+    ? "hash:" + String(env.ADMIN_KEY_HASH).trim().toLowerCase()
+    : env.ADMIN_KEY
+      ? "key:" + String(env.ADMIN_KEY)
+      : "";
+  if (!raw) return null;
+  return crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(raw),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+}
+
+async function adminHmac(env, data) {
+  const key = await adminSigningKey(env);
+  if (!key) return "";
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(String(data)));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function adminCookie(req) {
+  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)pb_admin=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+async function adminSessionOk(req, env) {
+  const token = adminCookie(req);
+  if (!token) return false;
+  const dot = token.indexOf(".");
+  if (dot <= 0) return false;
+  const exp = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expiry = Number(exp);
+  if (!Number.isFinite(expiry) || expiry < Date.now()) return false;
+  return timingSafeHex(sig, await adminHmac(env, "admin:" + exp));
+}
+
+async function adminSessionCookie(env, ttlSeconds = 28800) {
+  const exp = Date.now() + ttlSeconds * 1000;
+  const sig = await adminHmac(env, "admin:" + exp);
+  return `pb_admin=${exp}.${sig}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${ttlSeconds}`;
+}
+
+async function adminRequestOk(req, env, body = {}) {
+  if (await adminSessionOk(req, env)) return true;
+  return adminAllowed(env, req.headers.get("x-admin-key") || body.key || "");
+}
+
+const adminFailures = new Map();
+
+function adminIp(req) {
+  return String(req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "local")
+    .split(",")[0].trim();
+}
+
+function adminSameOrigin(req) {
+  const origin = req.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === new URL(req.url).host;
+  } catch {
+    return false;
+  }
+}
+
+function adminRateLimited(req) {
+  const rec = adminFailures.get(adminIp(req));
+  if (!rec) return false;
+  if (rec.blockedUntil && rec.blockedUntil > Date.now()) return true;
+  if (Date.now() - rec.first > 10 * 60 * 1000) {
+    adminFailures.delete(adminIp(req));
+    return false;
+  }
+  return false;
+}
+
+function adminNoteFailure(req) {
+  const ip = adminIp(req);
+  const now = Date.now();
+  const rec = adminFailures.get(ip);
+  if (!rec || now - rec.first > 10 * 60 * 1000) {
+    adminFailures.set(ip, { count: 1, first: now, blockedUntil: 0 });
+  } else {
+    rec.count += 1;
+    if (rec.count >= 6) rec.blockedUntil = now + 15 * 60 * 1000;
+  }
+  if (adminFailures.size > 2000) {
+    for (const [key, value] of adminFailures) {
+      if (now - value.first > 10 * 60 * 1000) adminFailures.delete(key);
+    }
+  }
+}
+
 let mediaBaseCache = { url: "", at: 0 };
 
 async function registeredMediaBase(env) {
@@ -1576,13 +1732,43 @@ async function handleApi(req, env, url) {
   }
 
 
+  if (path === "/admin/session" && (method === "GET" || method === "POST")) {
+    if (!(await adminRequestOk(req, env))) return bad("Wrong admin key.", 401);
+    return json({ ok: true }, 200, { "cache-control": "no-store" });
+  }
+
+  if (path === "/admin/login" && method === "POST") {
+    if (!adminSameOrigin(req)) return bad("Bad origin.", 403);
+    if (adminRateLimited(req)) return bad("Too many attempts. Try again later.", 429);
+    const body = await req.json().catch(() => ({}));
+    if (!(await adminAllowed(env, body.key))) {
+      adminNoteFailure(req);
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      return bad("Wrong admin key.", 401);
+    }
+    adminFailures.delete(adminIp(req));
+    return json({ ok: true }, 200, {
+      "set-cookie": await adminSessionCookie(env),
+      "cache-control": "no-store",
+    });
+  }
+
+  if (path === "/admin/logout" && method === "POST") {
+    return json({ ok: true }, 200, {
+      "set-cookie": "pb_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0",
+      "cache-control": "no-store",
+    });
+  }
+
   if (path === "/admin/cleanup" && method === "POST") {
+    if (!adminSameOrigin(req)) return bad("Bad origin.", 403);
+    if (adminRateLimited(req)) return bad("Too many attempts. Try again later.", 429);
     const body = await req.json().catch(() => ({}));
     const given = req.headers.get("x-admin-key") || body.key || "";
-    let allowed = false;
-    if (env.ADMIN_KEY_HASH) allowed = (await sha256hex(given)) === String(env.ADMIN_KEY_HASH).toLowerCase();
-    else if (env.ADMIN_KEY) allowed = given === env.ADMIN_KEY;
-    if (!allowed) return bad("Wrong admin key.", 401);
+    if (!(await adminRequestOk(req, env, body))) {
+      if (given) adminNoteFailure(req);
+      return bad("Wrong admin key.", 401);
+    }
 
     const ids = await env.DB.prepare("SELECT id FROM users WHERE email LIKE '%@example.com'").all();
     const list = (ids.results || []).map((r) => r.id);
@@ -1604,15 +1790,11 @@ async function handleApi(req, env, url) {
   }
 
   if (path === "/admin/overview" && method === "POST") {
-    const body = await req.json().catch(() => ({}));
-    const given = req.headers.get("x-admin-key") || body.key || "";
-    let allowed = false;
-    if (env.ADMIN_KEY_HASH) {
-      allowed = (await sha256hex(given)) === String(env.ADMIN_KEY_HASH).toLowerCase();
-    } else if (env.ADMIN_KEY) {
-      allowed = given === env.ADMIN_KEY;
+    if (adminRateLimited(req)) return bad("Too many attempts. Try again later.", 429);
+    if (!(await adminRequestOk(req, env))) {
+      if (req.headers.get("x-admin-key")) adminNoteFailure(req);
+      return bad("Wrong admin key.", 401);
     }
-    if (!allowed) return bad("Wrong admin key.", 401);
 
     const users = await env.DB.prepare(
       "SELECT id, name, email, avatar, frame, banner, chat_bg, featured, created_at, last_login FROM users WHERE email NOT LIKE '%@example.com' ORDER BY created_at DESC LIMIT 1000"
@@ -2204,58 +2386,66 @@ async function gate(req, env, url) {
   return null;
 }
 
+async function handleRequest(req, env) {
+  const url = new URL(req.url);
+  if (url.pathname.startsWith("/vps/media/")) {
+    const mediaUrl = new URL("/api/media/" + url.pathname.slice("/vps/media/".length), url);
+    return handleApi(req, env, mediaUrl);
+  }
+  if (url.pathname.startsWith("/s/")) {
+    const target = new URL("/shared.html", url);
+    return env.ASSETS.fetch(new Request(target.toString(), { method: "GET", headers: req.headers }));
+  }
+  if (url.pathname.startsWith("/api/")) {
+    try {
+      return await handleApi(req, env, url);
+    } catch (err) {
+      return json({ error: "server_error", detail: String(err.message || err).slice(0, 200) }, 500);
+    }
+  }
+  const blocked = await gate(req, env, url);
+  if (blocked) return blocked;
+
+  if (url.pathname === "/404" || url.pathname === "/404.html") {
+    return notFoundPage(req, env, url);
+  }
+
+  // Force a fresh shell for the chat after a deploy. Installed PWAs can
+  // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
+  const shellVersion = "20261208at";
+  if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
+    const target = new URL(url);
+    target.searchParams.set("v", shellVersion);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        location: target.toString(),
+        "cache-control": "no-store, max-age=0",
+      },
+    });
+  }
+
+  const res = await env.ASSETS.fetch(req);
+  if (res.status === 404 && shouldShowNotFound(url.pathname)) {
+    return notFoundPage(req, env, url);
+  }
+  const contentType = res.headers.get("content-type") || "";
+  if (contentType.includes("text/html") || url.pathname.endsWith("/sw.js")) {
+    const headers = new Headers(res.headers);
+    headers.set("cache-control", "no-store, max-age=0");
+    headers.set("pragma", "no-cache");
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  }
+  return res;
+}
+
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url);
-    if (url.pathname.startsWith("/vps/media/")) {
-      const mediaUrl = new URL("/api/media/" + url.pathname.slice("/vps/media/".length), url);
-      return handleApi(req, env, mediaUrl);
+    try {
+      return secureResponse(await handleRequest(req, env));
+    } catch (err) {
+      return secureResponse(json({ error: "server_error" }, 500));
     }
-    if (url.pathname.startsWith("/s/")) {
-      const target = new URL("/shared.html", url);
-      return env.ASSETS.fetch(new Request(target.toString(), { method: "GET", headers: req.headers }));
-    }
-    if (url.pathname.startsWith("/api/")) {
-      try {
-        return await handleApi(req, env, url);
-      } catch (err) {
-        return json({ error: "server_error", detail: String(err.message || err).slice(0, 200) }, 500);
-      }
-    }
-    const blocked = await gate(req, env, url);
-    if (blocked) return blocked;
-
-    if (url.pathname === "/404" || url.pathname === "/404.html") {
-      return notFoundPage(req, env, url);
-    }
-
-    // Force a fresh shell for the chat after a deploy. Installed PWAs can
-    // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
-    const shellVersion = "20261208as";
-    if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
-      const target = new URL(url);
-      target.searchParams.set("v", shellVersion);
-      return new Response(null, {
-        status: 302,
-        headers: {
-          location: target.toString(),
-          "cache-control": "no-store, max-age=0",
-        },
-      });
-    }
-
-    const res = await env.ASSETS.fetch(req);
-    if (res.status === 404 && shouldShowNotFound(url.pathname)) {
-      return notFoundPage(req, env, url);
-    }
-    const contentType = res.headers.get("content-type") || "";
-    if (contentType.includes("text/html") || url.pathname.endsWith("/sw.js")) {
-      const headers = new Headers(res.headers);
-      headers.set("cache-control", "no-store, max-age=0");
-      headers.set("pragma", "no-cache");
-      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
-    }
-    return res;
   },
 };
 
