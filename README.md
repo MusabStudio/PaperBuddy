@@ -258,6 +258,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Owner console** | Session-gated control room with users, looks, chats, stats and the exclusive decoration |
 | **Admin console** | Private key login with avatars, banners, chats, messages and CSV export |
 | **Curriculum aware** | General by default, ZUEB, BIEK, CBSE, IGCSE, IB, AP, plus MCAT and ECAT admission-test mode |
+| **IIEE (NED) mode** | Programme, semester and official course picker for IIEE Karachi, with a B.E.-level tutor prompt |
 | **Studify chat** | Streaming text + vision tutoring, step-by-step method, LaTeX |
 | **Think mode** | One-tap deeper answer: every symbol defined, every step explained, then checked |
 | **Long answers** | Automatic continuation when a response reaches the completion limit |
@@ -299,7 +300,7 @@ flowchart LR
 ```
 
 - **One primary action:** the home page asks a question, not "pick a board first".
-- **Curriculum is a mode, not a wall:** the composer defaults to **General** and offers ZUEB, BIEK, CBSE, IGCSE, IB, AP, **MCAT** and **ECAT**. The choice is sent with each message, so it can change between questions. Selecting MCAT or ECAT switches the tutor into admission-test mode: high-yield MCQs, shortcuts, traps and speed instead of long board-style answers.
+- **Curriculum is a mode, not a wall:** the composer defaults to **General** and offers ZUEB, BIEK, CBSE, IGCSE, IB, AP, **MCAT**, **ECAT** and **IIEE (NED)**. The choice is sent with each message, so it can change between questions. Selecting MCAT or ECAT switches the tutor into admission-test mode: high-yield MCQs, shortcuts, traps and speed instead of long board-style answers. Selecting IIEE opens programme, semester and course pickers.
 - **The handoff is small:** the home composer stores the question and opens chat, which sends it automatically. If the student is not signed in, the question is kept through sign-in.
 - **Discoverability:** every page keeps Library and Practice in the top bar; the library and paper pages add an **Ask Studify** strip.
 
@@ -488,6 +489,20 @@ The bridge supports images and document uploads (PDF, DOCX, XLSX/XLS/CSV, TXT, M
 
 ---
 
+## IIEE (NED) mode
+
+The curriculum selector also carries an **IIEE (NED)** mode for the Institute of Industrial Electronics Engineering, PCSIR Karachi (NED University affiliated, PEC OBE Level II). Selecting it reveals three linked pickers:
+
+- **Programme:** Industrial Electronics Engineering (IE) or Computer Systems Engineering (CSE)
+- **Semester:** 1 to 8
+- **Course:** the official course for that semester, with its code, title and theory + lab credit hours
+
+The scheme is served by `GET /api/iiee/scheme` from `worker/src/data/iiee.js` and cached in the browser. It matches the published **IE Batch 2025 (138 credit hours)** and **CSE Batch 2026 (140 credit hours)** schemes, including electives and non-credit courses. Programme, semester and course persist in `localStorage` and travel with the question from the home composer into chat.
+
+The prompt switches from HSSC tutoring to B.E. tutoring: worked numericals with units and assumptions, circuit/block diagrams described in words, formula recall, common mistakes, midterm/final/viva and lab-report expectations. MCAT/ECAT admission-test rules never apply in this mode.
+
+---
+
 ## API surface
 
 | Method | Route | What it does |
@@ -496,6 +511,7 @@ The bridge supports images and document uploads (PDF, DOCX, XLSX/XLS/CSV, TXT, M
 | `POST` | `/api/auth/login` | Sign in |
 | `GET` | `/api/me` | Current user + progress |
 | `GET` | `/api/papers` | Paper catalogue |
+| `GET` | `/api/iiee/scheme` | IIEE programme, semester and course scheme |
 | `POST` | `/api/grade` | Grade a written answer |
 | `POST` | `/api/generate` | Generate a practice set |
 | `POST` | `/api/chat2/new` | Create a chat |
