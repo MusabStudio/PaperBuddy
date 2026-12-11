@@ -236,7 +236,10 @@
     document.body.appendChild(back);
 
     const syncHeight = () => {
-      document.documentElement.style.setProperty("--topbar-h", Math.round(topbar.getBoundingClientRect().height) + "px");
+      // Never cache 0: while focus mode hides the top bar the measured height is 0,
+      // and a later resize would leave the floating sidebar button stuck at the top.
+      const h = Math.round(topbar.getBoundingClientRect().height);
+      if (h > 0) document.documentElement.style.setProperty("--topbar-h", h + "px");
     };
     syncHeight();
 

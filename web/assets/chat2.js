@@ -1925,8 +1925,19 @@
     btn.setAttribute("aria-label", btn.title);
   }
 
+  function syncTopbarHeight() {
+    const topbar = document.querySelector(".topbar");
+    if (!topbar) return;
+    const h = Math.round(topbar.getBoundingClientRect().height);
+    if (h > 0) document.documentElement.style.setProperty("--topbar-h", h + "px");
+  }
+
   function applyFocus() {
     document.body.classList.toggle("focus-mode", focusMode);
+    // Re-measure after entering or leaving focus mode so the floating sidebar
+    // button and the chat shell keep using the real top bar height.
+    requestAnimationFrame(syncTopbarHeight);
+    setTimeout(syncTopbarHeight, 140);
     const btn = $("focusBtn");
     if (btn) {
       btn.classList.toggle("on", focusMode);
