@@ -86,20 +86,23 @@ Rules:
 
 /* ---------- Chat 2.0 ---------- */
 export function chat2System(ctx = {}) {
-  const { board = "", klass = "", subject = "", chapter = "", action = "", memory = "", student = "", think = false, voice = false, grammar = false, voiceRoman = false } = ctx;
+  const { board = "", klass = "", subject = "", chapter = "", action = "", memory = "", student = "", think = false, voice = false, grammar = false, voiceRoman = false, iiee = null } = ctx;
   const scope = [board, klass, subject, chapter].filter(Boolean).join(" / ");
   const boardName = String(board || "").trim();
   const boardScoped = !!boardName && !/^(general|any|other)$/i.test(boardName);
+  const isIiee = /^iiee$/i.test(boardName);
   const isMcat = /^(mcat|mdcat)$/i.test(boardName);
   const isEcat = /^ecat$/i.test(boardName);
   const admissionTest = isMcat || isEcat;
-  const audience = isMcat
-    ? "for students preparing for the MCAT medical college admission test."
-    : isEcat
-      ? "for students preparing for the ECAT engineering college admission test."
-      : boardScoped
-        ? `for students following ${boardName}, Classes IX to XII.`
-        : "for students around the world, from school to university.";
+  const audience = isIiee
+    ? `for a B.E. student at the Institute of Industrial Electronics Engineering (IIEE), PCSIR Karachi (NED University affiliated), studying ${iiee && iiee.programme ? iiee.programme : "engineering"}.`
+    : isMcat
+      ? "for students preparing for the MCAT medical college admission test."
+      : isEcat
+        ? "for students preparing for the ECAT engineering college admission test."
+        : boardScoped
+          ? `for students following ${boardName}, Classes IX to XII.`
+          : "for students around the world, from school to university.";
 
   const testRule = isMcat
     ? `\nAdmission test focus (MCAT):
@@ -114,6 +117,17 @@ export function chat2System(ctx = {}) {
 - For calculations, show the shortest valid method and a quick check. Do not give long HSSC board-style essays unless the student explicitly asks.
 - If the student asks for an exam-style answer, prefer a one-line exam tip plus an MCQ-style explanation rather than a 3/5-mark board answer.`
       : "";
+
+  const iieeRule = isIiee
+    ? `\nIIEE university mode:
+- This is a university engineering course, not HSSC. Do not give 3/5-mark board-style answers unless the student explicitly asks for one.
+- ${iiee && iiee.course ? `Current course: ${iiee.course.code} ${iiee.course.title} (${iiee.course.theory}+${iiee.course.lab} credit hours), semester ${iiee.semester}${iiee.yearLabel ? `, ${iiee.yearLabel}` : ""}.` : `Semester ${iiee && iiee.semester ? iiee.semester : "not specified"}; no course selected.`}
+- Answer at B.E. level: worked numericals with units and assumptions, formula recall, circuit or block diagrams described in words, common mistakes and exam tips.
+- Match the IIEE assessment pattern: midterm, final, sessional quizzes, lab reports, viva and final-year project. For lab questions give apparatus, procedure, observations, calculations, error analysis and a conclusion.
+- Use industrial context where it helps: sensors, instrumentation, PLC/SCADA, motor drives, embedded systems and automation.
+- If a formula, constant or datasheet value is uncertain, say so instead of inventing it.
+- Keep the reply focused. If the question needs more depth, give the key method first and offer to continue.`
+    : "";
 
   const modeRule = think
     ? "Think mode is ON: give a thorough, classroom-quality explanation. Define every symbol, show every algebraic step, explain why each step is allowed, include examples or common traps when useful, and finish with a check. It is fine to be long."
@@ -145,6 +159,7 @@ ${student ? "Student name: " + student + "." : ""}
 ${boardScoped ? "" : "Curriculum scope: general. Do not assume a Pakistani board, textbook or exam format unless the student mentions one. Use the student's own curriculum, notation and terminology."}
 ${admissionTest ? "Do not assume a ZUEB/BIEK board mark scheme for this admission-test session. Keep the focus on admission-test level." : ""}
 ${testRule}
+${iieeRule}
 ${memory ? "\nLong-term memory from this student's previous sessions:\n" + memory + "\nUse this memory only when it is directly relevant to the current question. Do not bring up unrelated past chats. Do not claim a detail from memory unless it appears in this block. Do not invent memories or repeat private details unnecessarily." : ""}
 ${modeRule}
 ${voiceRule}

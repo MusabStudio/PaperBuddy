@@ -1702,7 +1702,7 @@
         headers: { "content-type": "application/json" },
         credentials: "same-origin",
         signal: ac.signal,
-        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, images, documents, think: voice ? false : thinkMode, curriculum, voice: !!voice, grammar: !!(voice && voice.grammar), voiceRoman: !!(voice && voice.roman) }),
+        body: JSON.stringify({ content, action: action || "", regenerate: !!regenerate, images, documents, think: voice ? false : thinkMode, curriculum, ...iieePayload(), voice: !!voice, grammar: !!(voice && voice.grammar), voiceRoman: !!(voice && voice.roman) }),
       });
 
       const ctype = res.headers.get("content-type") || "";
@@ -1987,12 +1987,32 @@
     sel.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  const iieePickers = $("iieePickers");
+  function syncIieePickers() {
+    if (!iieePickers) return;
+    const on = /^iiee$/i.test(curriculum);
+    iieePickers.hidden = !on;
+    if (on && window.IIEE) {
+      window.IIEE.mount({
+        programme: $("iieeProgramme"),
+        semester: $("iieeSemester"),
+        course: $("iieeCourse"),
+      });
+    }
+  }
+  function iieePayload() {
+    if (!/^iiee$/i.test(curriculum) || !window.IIEE) return {};
+    return window.IIEE.payload();
+  }
+
   const curriculumSelect = $("curriculumSelect");
   if (curriculumSelect) {
     applyCurriculum();
+    syncIieePickers();
     curriculumSelect.onchange = () => {
       curriculum = curriculumSelect.value || "General";
       try { localStorage.setItem(CURRICULUM_KEY, curriculum); } catch {}
+      syncIieePickers();
     };
   }
 
@@ -2904,6 +2924,14 @@
         try { localStorage.setItem(CURRICULUM_KEY, curriculum); } catch {}
         applyCurriculum();
       }
+      if (pending.programme || pending.semester || pending.course) {
+        if (window.IIEE) window.IIEE.apply({
+          programme: pending.programme,
+          semester: pending.semester,
+          course: pending.course,
+        });
+      }
+      syncIieePickers();
       if (pending.think) {
         thinkMode = true;
         try { localStorage.setItem(THINK_KEY, "1"); } catch {}

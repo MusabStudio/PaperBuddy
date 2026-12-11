@@ -1470,6 +1470,16 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23cfe0ff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 [data-theme="dark"] .c2-curriculum option { background: #101a2b; color: #e6eefc; }
+
+    /* IIEE course pickers, only visible when IIEE mode is selected */
+    .c2-iiee { display: grid; gap: 8px; }
+    .c2-iiee[hidden] { display: none; }
+    .c2-iiee .c2-curriculum { min-width: 0; }
+    .c2-iiee .pb-select { min-width: 0; flex: 1 1 auto; }
+    .c2-iiee .pb-select-btn,
+    .c2-iiee .pb-select-value { min-width: 0; }
+    .c2-iiee .pb-select-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .c2-iiee .pb-select-menu { max-width: 280px; }
 [data-theme="dark"] .c2-more-sep { background: #2a3d5c; }
 [data-theme="dark"] .c2-more-danger { color: #ff9b91 !important; }
 [data-theme="dark"] .c2-more-danger:hover { background: #3a1d1a !important; }
@@ -2186,9 +2196,28 @@
           <option value="AP">AP</option>
           <option value="MCAT">MCAT (Medical)</option>
           <option value="ECAT">ECAT (Engineering)</option>
+          <option value="IIEE">IIEE (NED)</option>
           <option value="Other">Other</option>
         </select>
         <div class="pb-select" data-for="curriculumSelect"></div>
+      </div>
+
+      <div class="c2-iiee" id="iieePickers" hidden>
+        <div class="c2-curriculum" title="IIEE programme">
+          <span>Programme</span>
+          <select id="iieeProgramme" class="pb-native" aria-label="IIEE programme" tabindex="-1" aria-hidden="true"></select>
+          <div class="pb-select" data-for="iieeProgramme"></div>
+        </div>
+        <div class="c2-curriculum" title="IIEE semester">
+          <span>Semester</span>
+          <select id="iieeSemester" class="pb-native" aria-label="IIEE semester" tabindex="-1" aria-hidden="true"></select>
+          <div class="pb-select" data-for="iieeSemester"></div>
+        </div>
+        <div class="c2-curriculum" title="IIEE course">
+          <span>Course</span>
+          <select id="iieeCourse" class="pb-native" aria-label="IIEE course" tabindex="-1" aria-hidden="true"></select>
+          <div class="pb-select" data-for="iieeCourse"></div>
+        </div>
       </div>
 
       <div class="c2-search-wrap">
@@ -2418,7 +2447,7 @@
   </div>
 
   <script src="assets/library.js"></script>
-  <script src="assets/site.js?v=20261208at"></script>
+  <script src="assets/site.js?v=20261208au"></script>
   <script src="assets/glass.js"></script>
   <script src="assets/widget.js"></script>
   <script src="assets/premium.js"></script>
@@ -2430,6 +2459,7 @@
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="assets/chat2.js?v=20261208at"></script>
+  <script src="assets/iiee.js?v=20261208au"></script>
+  <script src="assets/chat2.js?v=20261208au"></script>
 </body>
 </html>

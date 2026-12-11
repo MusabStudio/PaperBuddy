@@ -1,6 +1,7 @@
 ﻿import { part1 } from "./data/part1.js";
 import { part2 } from "./data/part2.js";
 import { cards } from "./data/flashcards.js";
+import { IIEE_SCHEME, findIieeCourse } from "./data/iiee.js";
 import {
   WALL,
   CHAT_SYSTEM,
@@ -1174,6 +1175,9 @@ async function handleApi(req, env, url) {
     const grammarCoach = !!body.grammar;
     const voiceRoman = !!body.voiceRoman;
     const curriculum = String(body.curriculum || "").trim();
+    const iieeProgramme = String(body.programme || "").toUpperCase();
+    const iieeSemester = Math.max(0, Math.min(8, Number(body.semester) || 0));
+    const iieeCourseCode = String(body.course || "").toUpperCase();
     const rawImages = Array.isArray(body.images) ? body.images : (body.image ? [body.image] : []);
     const rawDocs = Array.isArray(body.documents) ? body.documents : [];
     const imageIds = [...new Set(rawImages.map((x) => String(x || "").replace(/[^\w.-]/g, "")).filter(Boolean))];
@@ -1255,8 +1259,22 @@ async function handleApi(req, env, url) {
     const memory = await loadUserMemory(env, user.id, chatId);
     const hasCurriculum = !!curriculum;
     const curriculumBoard = /^(general|any|other)$/i.test(curriculum) ? "" : curriculum;
+    const isIiee = /^iiee$/i.test(curriculum);
+    const iieeProgrammeInfo = isIiee ? IIEE_SCHEME.programmes[iieeProgramme] || null : null;
+    const iieeSemesterInfo = iieeProgrammeInfo ? iieeProgrammeInfo.semesters[iieeSemester] || null : null;
+    const iieeCourseInfo = iieeProgrammeInfo ? findIieeCourse(iieeProgramme, iieeSemester, iieeCourseCode) : null;
+    const iieeCtx = isIiee
+      ? {
+        programme: iieeProgrammeInfo ? iieeProgrammeInfo.name : "",
+        short: iieeProgrammeInfo ? iieeProgrammeInfo.short : "",
+        semester: iieeSemester,
+        yearLabel: iieeSemesterInfo ? iieeSemesterInfo.label : "",
+        course: iieeCourseInfo,
+      }
+      : null;
     const systemCtx = {
       mode: chat.mode,
+      iiee: iieeCtx,
       board: hasCurriculum ? curriculumBoard : chat.board,
       klass: chat.klass,
       subject: chat.subject,
@@ -1964,6 +1982,10 @@ async function handleApi(req, env, url) {
     return json({ ai: !!(env.AI_KEY || env.REFLECTION_API_KEY), vision: true, model: env.AI_MODEL || AI_MODEL, visionModel: env.VISION_MODEL || "mimo-v2.6-flash" });
   }
 
+  if (path === "/iiee/scheme" && method === "GET") {
+    return json(IIEE_SCHEME, 200, { "cache-control": "public, max-age=86400" });
+  }
+
   if (path === "/papers" && method === "GET") {
     return json({
       papers: Object.entries(PAPERS).map(([id, p]) => ({
@@ -2412,7 +2434,7 @@ async function handleRequest(req, env) {
 
   // Force a fresh shell for the chat after a deploy. Installed PWAs can
   // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
-  const shellVersion = "20261208at";
+  const shellVersion = "20261208au";
   if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
     const target = new URL(url);
     target.searchParams.set("v", shellVersion);

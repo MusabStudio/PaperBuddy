@@ -326,6 +326,31 @@ footer p { margin: 4px 0; }
   background-size: 12px;
 }
 .hero-curriculum option { background: #fff; color: #10233f; }
+.hero-curriculum option { background: #fff; color: #10233f; }
+
+/* IIEE programme / semester / course pickers (home) */
+.hero-iiee {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 4px 0;
+}
+.hero-iiee[hidden] { display: none; }
+.hero-iiee .hero-curriculum {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.hero-iiee .pb-select { flex: 1 1 auto; min-width: 0; }
+.hero-iiee .pb-select-btn { min-width: 0; }
+.hero-iiee .pb-select-value { max-width: 190px; }
+.hero-iiee .hero-iiee-course { flex: 1 1 240px; }
+.hero-iiee .hero-iiee-course .pb-select-value { max-width: 330px; }
+@media (max-width: 520px) {
+  .hero-iiee { gap: 6px; }
+  .hero-iiee .pb-select-value { max-width: 130px; }
+  .hero-iiee .hero-iiee-course { flex-basis: 100%; }
+  .hero-iiee .hero-iiee-course .pb-select-value { max-width: 210px; }
+}
 
 /* ---------- install prompt ---------- */
 .pb-install {
@@ -492,6 +517,8 @@ body.chat-page .pb-install { bottom: calc(92px + env(safe-area-inset-bottom, 0px
 .c2-curriculum { position: relative; }
 .c2-curriculum .pb-select { position: static; }
 .c2-curriculum .pb-select-menu { left: 0; right: auto; top: calc(100% + 7px); }
+.pb-select-menu.up { top: auto; bottom: calc(100% + 8px); }
+.c2-curriculum .pb-select-menu.up { top: auto; bottom: calc(100% + 7px); }
 [data-theme="dark"] .pb-select-menu { background: #152238; border-color: #2a3d5c; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
 [data-theme="dark"] .pb-select-opt { color: #c7d6ec; }
 [data-theme="dark"] .pb-select-opt:hover { background: #1d3355; }

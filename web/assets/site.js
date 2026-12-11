@@ -569,10 +569,20 @@
     const btn = root.querySelector(".pb-select-btn");
     const valueEl = root.querySelector(".pb-select-value");
     const menu = root.querySelector(".pb-select-menu");
-    menu.innerHTML = [...select.options].map((o) => `
-      <button type="button" class="pb-select-opt" role="option" data-value="${esc(o.value)}">
-        <span>${esc(o.textContent)}</span><span class="pb-select-check" aria-hidden="true">&#10003;</span>
-      </button>`).join("");
+    function buildMenu() {
+      menu.innerHTML = [...select.options].map((o) => `
+        <button type="button" class="pb-select-opt" role="option" data-value="${esc(o.value)}">
+          <span>${esc(o.textContent)}</span><span class="pb-select-check" aria-hidden="true">&#10003;</span>
+        </button>`).join("");
+      menu.querySelectorAll(".pb-select-opt").forEach((o) => {
+        o.onclick = () => {
+          select.value = o.dataset.value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          sync();
+          close();
+        };
+      });
+    }
     function sync() {
       const opt = select.options[select.selectedIndex] || select.options[0];
       valueEl.textContent = opt ? opt.textContent : "";
@@ -584,21 +594,26 @@
       });
     }
     function close() { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); root.classList.remove("open"); }
-    function open() { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); root.classList.add("open"); }
+    function open() {
+      menu.classList.remove("up");
+      menu.hidden = false;
+      btn.setAttribute("aria-expanded", "true");
+      root.classList.add("open");
+      let rect = menu.getBoundingClientRect();
+      if (rect.bottom > window.innerHeight - 8) {
+        menu.classList.add("up");
+        rect = menu.getBoundingClientRect();
+        if (rect.top < 8) menu.classList.remove("up");
+      }
+    }
     btn.onclick = (e) => { e.stopPropagation(); menu.hidden ? open() : close(); };
-    menu.querySelectorAll(".pb-select-opt").forEach((o) => {
-      o.onclick = () => {
-        select.value = o.dataset.value;
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-        sync();
-        close();
-      };
-    });
     select.addEventListener("change", sync);
     document.addEventListener("click", (e) => { if (!root.contains(e.target)) close(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    buildMenu();
     sync();
     root._sync = sync;
+    root._refresh = () => { buildMenu(); sync(); };
   }
 
   function initSelects() {
@@ -613,5 +628,12 @@
     if (root && root._sync) root._sync();
   }
 
-  window.UI = { el, toast, api, openPdf, closeViewer, paintAuth, md, gateModal, lockPanel, avatarMarkup, syncSelect };
+  function refreshSelect(select) {
+    if (!select || !select.id) return;
+    const root = document.querySelector(`.pb-select[data-for="${select.id}"]`);
+    if (root && root._refresh) root._refresh();
+    else if (root && root._sync) root._sync();
+  }
+
+  window.UI = { el, toast, api, openPdf, closeViewer, paintAuth, md, gateModal, lockPanel, avatarMarkup, syncSelect, refreshSelect };
 })();
