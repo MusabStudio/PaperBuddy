@@ -66,7 +66,7 @@ const SECURITY_HEADERS = {
     "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: data:",
-    "connect-src 'self' https://cdn.jsdelivr.net https://esm.sh",
+    "connect-src 'self' https://cdn.jsdelivr.net https://esm.sh http://127.0.0.1:8787 http://localhost:8787",
     "worker-src 'self' blob: https://cdn.jsdelivr.net",
     "manifest-src 'self'",
     "frame-src 'none'",
@@ -2434,7 +2434,7 @@ async function handleRequest(req, env) {
 
   // Force a fresh shell for the chat after a deploy. Installed PWAs can
   // otherwise keep an old HTTP-cached page; the versioned URL bypasses it.
-  const shellVersion = "20261208au";
+  const shellVersion = "20261208ay";
   if ((url.pathname === "/chat" || url.pathname === "/chat.html") && url.searchParams.get("v") !== shellVersion) {
     const target = new URL(url);
     target.searchParams.set("v", shellVersion);

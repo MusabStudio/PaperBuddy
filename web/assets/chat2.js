@@ -1575,6 +1575,7 @@
       const open = attachMenu.hidden;
       attachMenu.hidden = !open;
       attachBtn.setAttribute("aria-expanded", String(open));
+      if (open && window.PhoneCam) window.PhoneCam.probeNow();
     };
     attachMenu.querySelectorAll("[data-attach]").forEach((item) => {
       item.onclick = () => {
@@ -1582,6 +1583,7 @@
         if (item.dataset.attach === "image") $("file").click();
         else if (item.dataset.attach === "doc") $("fileDocs").click();
         else if (item.dataset.attach === "camera") $("cameraFile").click();
+        else if (item.dataset.attach === "phonecam") captureFromPhone();
       };
     });
     document.addEventListener("click", (e) => {
@@ -1610,6 +1612,99 @@
       e.target.value = "";
       addFiles(files, { camera: true });
     });
+  }
+
+
+  /* ---------- USB phone camera ---------- */
+  const phoneCamBtn = $("phoneCamBtn");
+  const attachPhoneCam = $("attachPhoneCam");
+  const attachPhoneCamSub = $("attachPhoneCamSub");
+  let phoneCamBusy = false;
+
+  function setPhoneCamBusy(busy) {
+    if (phoneCamBtn) {
+      phoneCamBtn.classList.toggle("busy", busy);
+      phoneCamBtn.disabled = busy;
+    }
+    if (attachPhoneCam) attachPhoneCam.disabled = busy;
+  }
+
+  function applyPhoneCamStatus(st) {
+    const devices = st && Array.isArray(st.devices) ? st.devices : [];
+    const online = devices.find((d) => d.state === "device") || null;
+    const ready = !!(st && st.available);
+    if (phoneCamBtn) {
+      phoneCamBtn.hidden = !ready;
+      phoneCamBtn.classList.toggle("on", ready);
+      phoneCamBtn.title = ready
+        ? "Take a photo with " + ((online && online.model) || "your phone")
+        : "Phone camera (USB)";
+    }
+    // Always keep the menu entry reachable: on first use the browser may need a
+    // click (user gesture) before it allows the page to talk to 127.0.0.1.
+    if (attachPhoneCam) attachPhoneCam.classList.add("on");
+    if (attachPhoneCamSub) {
+      if (ready) {
+        attachPhoneCamSub.textContent = "Connected: " + ((online && online.model) || "Android phone") + " · one tap to chat";
+      } else if (devices.length) {
+        attachPhoneCamSub.textContent = devices[0].state === "unauthorized"
+          ? "Allow USB debugging on your phone"
+          : "Phone not ready — reconnect the USB cable";
+      } else if (st && st.error === "adb_not_found") {
+        attachPhoneCamSub.textContent = "Install Android platform-tools (adb) on your PC";
+      } else if (st && st.error === "permission") {
+        attachPhoneCamSub.textContent = "Tap here and allow local network access";
+      } else {
+        attachPhoneCamSub.textContent = "Connect your phone by USB, then tap here";
+      }
+    }
+  }
+
+  async function captureFromPhone() {
+    if (phoneCamBusy || !window.PhoneCam) return;
+    let st = window.PhoneCam.status();
+    if (!st.available) {
+      // The probe runs inside this click, so the browser can ask for the
+      // local-network permission (needed on the first use from the live site).
+      UI.toast("Looking for your phone...");
+      try { await window.PhoneCam.probeNow(); } catch {}
+      st = window.PhoneCam.status();
+    }
+    const devices = st && Array.isArray(st.devices) ? st.devices : [];
+    if (!st.available) {
+      if (!devices.length) {
+        if (st.error === "adb_not_found") return UI.toast("Install Android platform-tools (adb) on your PC, then run the bridge");
+        if (st.error === "permission") return UI.toast("Allow local network access for this site, then tap the phone camera again");
+        if (st.error === "offline" || st.error === "bad_response") {
+          return UI.toast("Start tools/phone-camera-bridge.js on your PC and connect your phone by USB");
+        }
+        return UI.toast("Connect your phone by USB and turn on USB debugging");
+      }
+      return UI.toast(devices[0].state === "unauthorized" ? "Allow USB debugging on your phone" : "Your phone is not ready yet");
+    }
+    if (streaming) return UI.toast("Wait for the current reply to finish");
+    if (uploading || pendingAttachments.some((a) => a.status !== "ready")) return UI.toast("Wait for the current attachments to finish");
+    if (pendingAttachments.length >= MAX_ATTACHMENTS) return UI.toast("You can attach up to 4 images or documents");
+    phoneCamBusy = true;
+    setPhoneCamBusy(true);
+    try {
+      UI.toast("Opening camera on your phone...");
+      const file = await window.PhoneCam.capture();
+      await addFiles([file], { camera: true });
+      const ready = pendingAttachments.length > 0 && pendingAttachments.every((a) => a.status === "ready");
+      if (ready && !streaming) send();
+    } catch (e) {
+      UI.toast(e && e.message ? e.message : "Could not get a photo from your phone");
+    } finally {
+      phoneCamBusy = false;
+      setPhoneCamBusy(false);
+    }
+  }
+
+  if (window.PhoneCam) {
+    window.PhoneCam.onStatus(applyPhoneCamStatus);
+    window.PhoneCam.start();
+    if (phoneCamBtn) phoneCamBtn.addEventListener("click", captureFromPhone);
   }
 
   const chatInput = $("input");
