@@ -266,6 +266,7 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Multi-question pages** | Lists visible question numbers and asks which one to start with; follow-ups keep the image |
 | **Explanation-first maths** | Defines symbols, states rules, shows every step and why, then checks |
 | **Attachments** | Up to 4 images or documents per message via Image/Document/Camera choices; paste and drag-drop too |
+| **Phone camera (USB)** | Optional local bridge turns a USB-connected Android phone camera into a one-tap photo in chat |
 | **PDF reading** | Extracted text, chunked for long PDFs, plus the original download; no page-image conversion |
 | **Office reading** | DOCX (Mammoth), XLSX/XLS/CSV (SheetJS), PPTX (JSZip), TXT and Markdown |
 | **Media library** | Per-chat and all-chat views with search and All/Images/Documents filters |
@@ -283,6 +284,35 @@ If a page or image contains several numbered questions, Studify lists what it ca
 | **Customization** | 40 avatars, 41 animated frames, 83 banners, 23 chat backgrounds, custom image upload (max 5 MB) |
 
 **Boards:** ZUEB (Ziauddin) live; Sindh Board Karachi (BIEK) being added. The board layer is data-driven, so a new board is one object in `web/assets/boards.js`.
+
+## Phone camera over USB
+
+Chat can use an Android phone's camera as a one-tap photo button when the phone is connected to the PC by USB. Browsers cannot speak ADB to a USB phone directly, so the repo includes a small local bridge.
+
+### One-time setup
+
+1. Install **Node.js 18+** and **Android platform-tools** (`adb`). On Windows: `winget install Google.PlatformTools`, or unzip platform-tools and add it to PATH.
+2. On the phone: unlock it, enable **Developer options**, turn on **USB debugging**, connect the USB cable and accept the **Allow USB debugging** prompt.
+3. On the PC, from the repo root run:
+
+   ```powershell
+   node tools/phone-camera-bridge.js
+   ```
+
+   or double-click `tools/phone-camera-bridge.cmd`. Keep the window open.
+
+The bridge prints the detected phone. `adb devices` should list it as `device`.
+
+### Using it in chat
+
+- Open chat on the PaperBuddy site. The first time, Chrome/Edge asks to allow **local network access** for the site (needed to reach the bridge on `127.0.0.1`); click **Allow**. When a phone is detected, a camera button appears next to **+** and **Phone camera** in the **+** menu shows the connected model.
+- One tap opens the camera on the phone, triggers the shutter (with tap and volume-key fallbacks), pulls the newest photo with `adb exec-out`, uploads it through the normal `/api/upload` path, attaches it and sends the message automatically.
+- The camera is left open on the phone, so the next photo skips the launch step. If a phone's camera app ignores ADB key events, the request waits a few seconds for you to tap the shutter on the phone and then grabs that photo; a later tap reuses the already-taken photo.
+- No phone or bridge running: the option stays hidden and chat behaves as before.
+
+### Security
+
+The bridge listens on `127.0.0.1:8787` only, answers only PaperBuddy origins (plus local dev), requires the `x-pb-bridge` header, and sends `Access-Control-Allow-Private-Network: true` for Chrome's local-network preflight. The CSP allows `connect-src` to `http://127.0.0.1:8787` and `http://localhost:8787` for this feature. Photos are never exposed on a network listener; they are returned only in the response to the chat page's capture request.
 
 ---
 
@@ -536,6 +566,9 @@ The prompt switches from HSSC tutoring to B.E. tutoring: worked numericals with 
 ## Repo map
 
 ```text
+tools/
+  phone-camera-bridge.js   local USB phone camera helper
+  phone-camera-bridge.cmd  Windows launcher
 worker/
   src/index.js              API: auth, papers, grading, chat, share, media
   src/data/prompts.js       Studify teaching rules + examiner prompts
@@ -547,6 +580,7 @@ web/
   chat · flashcards · account · admin · shared
   assets/
     chat2.js                chat UI, streaming, attachments, library, sharing
+    phone-cam.js            chat client for the USB phone camera bridge
     markdown.js             shared Markdown + stream-safe KaTeX renderer
     shared.js               public read-only chat page
     premium.css             global UI + profiles + frames
