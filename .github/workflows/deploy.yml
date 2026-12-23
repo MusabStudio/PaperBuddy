@@ -14,9 +14,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
 
-      - run: npm ci || npm install
+      # This repository does not commit a root lockfile, so npm's dependency
+      # cache cannot be enabled and `npm ci` cannot be used.
+      - run: npm install
 
       - name: Build Wrangler config
         run: |
